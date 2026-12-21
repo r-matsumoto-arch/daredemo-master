@@ -166,7 +166,8 @@
       if (!b.gate && !b.pending) return;
       if (now - b.touched > 900) {
         b.gate = false;
-        if (isBackchannel(b.text)) { b.bc = true; b.pending = false; if (b.row) b.row.hidden = true; if (S.cur.ai === b) S.cur.ai = null; }
+        // 相づちだけ、または空白・記号だけの発話は隠したまま（空の吹き出しを出さない）
+        if (isBackchannel(b.text) || (b.role === 'ai' && !bcNorm(b.text))) { b.bc = true; b.pending = false; if (b.row) b.row.hidden = true; if (S.cur.ai === b) S.cur.ai = null; }
         else reveal(b);
         if (!S.bubbles.some(function (x) { return x.gate; })) { S.vol.gate = 1; applyVol(); }
       }
