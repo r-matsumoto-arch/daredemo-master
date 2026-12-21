@@ -1055,7 +1055,7 @@
     S.gen.stage = 'done'; S.gen.running = false; renderStage(); persist(); queueSave(0);
     var spec = S.final && S.final.spec;
     var title = st.title || (spec && (LH.clean(spec.project_name) || spec.project_title)) || '要件定義';
-    if (!S.ready) setState('資料ができあがりました', '右上の「Googleスライドを開く」「Googleドキュメントを開く」から開けます');
+    if (!S.ready) setState('資料ができあがりました', '右上の「Googleスライド」「Googleドキュメント」から開けます');
     notifyDone('資料ができあがりました。「' + title + '」の要件定義書とスライドを、画面右上のボタンから開けます。');
     sysMsg('資料が完成しました：' + title + '・スライド ' + (st.pages || st.slideTotal || '') + 'ページ');
     $('#toProto').hidden = false;
