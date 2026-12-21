@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; frame-src 'self' https://script.google.com https://accounts.google.com https://www.google.com; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ヒアリング｜ダレデモマスター</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../master.svg?v=4e4e973f70" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css?v=172dfe9522">
+</head>
+<body>
+<header class="top">
+  <a class="brand" id="back" href="../" title="案件に戻る"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M5 10v4M9.5 6v12M14.5 8v8M19 10.5v3"/></svg></span><span class="t">ダレデモマスター</span></a>
+  <span class="pj" id="pjTitle"></span>
+  <ol class="stages" aria-label="工程"><li id="st2" class="on"><i>2</i>ヒアリング</li><li id="st3"><i>3</i>資料作成</li></ol>
+  <span class="pill h" id="status">未接続</span>
+  <nav class="mtabs" aria-label="表示の切り替え"><button data-pane="chat" class="on">会話</button><button data-pane="docs">資料<span class="dot" id="dot" hidden></span></button></nav>
+  <span class="grow"></span>
+  <span class="meta u" id="usage"></span>
+  <a class="next" id="toProto" href="../" hidden>試作品をつくる</a>
+  <button class="ghost" id="btnNew">新しく始める</button>
+  <button class="ghost" id="btnHistory">履歴</button>
+  <span class="me" id="me"></span>
+</header>
+
+<main id="main" data-pane="chat">
+  <section class="chat" aria-label="会話">
+    <div class="chat-head"><div class="av">AI</div><div><b>ヒアリングAI</b><small>GPT-Live</small></div></div>
+    <div class="msgs" id="msgs" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <h2>話すだけで、要件定義書と図解スライドができる</h2>
+        <ol class="steps">
+          <li><i>1</i><span>困っていること・やりたいことを話す</span></li>
+          <li><i>2</i><span>AIが質問しながら整理し、資料の下書きが育つ</span></li>
+          <li><i>3</i><span>会話を終えると、要件定義書とスライドができあがる</span></li>
+        </ol>
+        <div class="mode" id="modeSeg" role="group" aria-label="使う場面">
+          <button class="on" data-mode="face" aria-pressed="true"><b>対面</b></button>
+          <button data-mode="meet" aria-pressed="false"><b>Google Meet</b></button>
+        </div>
+        <div class="guide" id="meetGuide" hidden>
+          <ol>
+            <li>このPCのChromeでMeetの会議に参加する</li>
+            <li>下のボタンを押し、Meetのタブを選んで<b>「タブの音声も共有する」をオン</b>にする</li>
+            <li>議論が終わったら「終了」を押す</li>
+          </ol>
+        </div>
+        <div class="opts">
+          <label>推論の深さ<select id="effort"><option value="medium">標準</option><option value="high">高</option><option value="xhigh" selected>最高</option></select></label>
+          <label class="check"><input type="checkbox" id="headphones"><span>ヘッドホンで話す</span></label>
+        </div>
+        <button class="cta" id="btnStart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="btnStartLabel">会話をはじめる</span></button>
+      </div>
+    </div>
+    <div class="composer">
+      <div class="ctrl">
+        <div class="orb idle" id="orb" aria-hidden="true"></div>
+        <div class="state" id="stateText"><b>待機中</b></div>
+        <button class="mute" id="btnMute" title="ミュート・M" aria-label="マイクをミュート" aria-pressed="false" disabled><svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3"/><path d="M5 11a7 7 0 0 0 11.3 5.5M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18"/></svg><span id="muteLabel">ミュート</span></button>
+        <button class="end" id="btnEnd" title="会話を終えて資料を作る" hidden>終了</button>
+      </div>
+      <form class="txt" id="form" autocomplete="off">
+        <input id="txt" placeholder="テキストでも話しかけられます" aria-label="テキストで入力" enterkeyhint="send" maxlength="2000">
+        <button class="send" id="btnSend" aria-label="送信" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5 21 12 3 3.5l2.5 7L15 12l-9.5 1.5z"/></svg></button>
+      </form>
+    </div>
+  </section>
+
+  <section class="docs" aria-label="資料">
+    <div class="dhead">
+      <div class="seg" role="tablist"><button class="on" data-view="slides" role="tab">スライド</button><button data-view="doc" role="tab">ドキュメント</button></div>
+      <span class="grow"></span>
+      <a class="open" id="openSlides" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Googleスライドを開く</a>
+      <a class="open" id="openDoc" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Googleドキュメントを開く</a>
+      <a class="open" id="openLog" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">会話ログを開く</a>
+    </div>
+    <div class="stage">
+      <div class="track" id="track"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="stxt"><span id="stageText"><b>下書き</b></span><span id="stageTime"></span></div>
+      <div class="cov" id="cov"></div>
+    </div>
+    <div class="dbody" id="dbody">
+      <div class="slides" id="slides"></div>
+      <article class="paper" id="doc" hidden></article>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="login" hidden>
+  <div class="sheet">
+    <h2>ヒアリング</h2>
+    <p id="loginMsg">確認しています…</p>
+    <button class="cta" id="btnLogin" hidden>Googleにログイン</button>
+    <button class="ghost" id="btnRetry">再読み込み</button>
+  </div>
+</div>
+<div class="overlay" id="histBox" hidden>
+  <div class="sheet">
+    <h2>これまでの会話と資料</h2>
+    <ul class="hist" id="histList"></ul>
+    <button class="ghost" id="histClose">閉じる</button> <button class="ghost" id="btnNew2">新しく始める</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<audio id="remote" autoplay playsinline></audio>
+
+<script src="../config.js?v=018af971d2"></script>
+<script src="../bridge.js?v=f266d83c34"></script>
+<script src="shared.js?v=7b31f3fe3b"></script>
+<script src="preview.js?v=bcc352b4af"></script>
+<script src="app.js?v=310dad2e04"></script>
+</body>
+</html>

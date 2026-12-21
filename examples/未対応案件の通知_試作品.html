@@ -1,0 +1,471 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none';frame-src 'self' data: blob:;script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:;img-src data: blob:;base-uri 'none';form-action 'none'">
+ <title>未対応案件の通知　試作品｜ダレデモマスター</title>
+ <style>
+ *{box-sizing:border-box}body{margin:0;color:#19263a;font:13px/1.6 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}header{border-bottom:1px solid #dce2ed;background:white;display:flex;gap:12px;align-items:center;height:54px;padding:0 21px;flex:none;min-width:0}
+ .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;color:#101a30;letter-spacing:-.035em;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}.brand em{font-style:normal;color:#2754df}
+ h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:14px;font-weight:600;border-left:1px solid #d8dfeb;padding:0 0 0 18px;margin-left:5px}
+ .rev{font:500 11px/1.4 system-ui;white-space:nowrap;padding:3px 7px;color:#5b6982;background:#f2f4f8;border-radius:5px}.mode{margin-left:auto;color:#5c6d86;display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap}
+ iframe{border:0;display:block;flex:1 1 auto;width:100%;min-height:0;background:white}
+ button,textarea{font:inherit}button{background:white;color:#394c68;border:1px solid #d7deea;border-radius:7px;padding:7px 13px;cursor:pointer;font-weight:550;display:inline-flex;gap:7px;align-items:center;justify-content:center;white-space:nowrap}
+ button:hover{background:#f2f5fe;color:#294fc8}button:focus-visible,textarea:focus-visible{outline:2px solid #4166db;outline-offset:2px}#openNote{font-size:12px;padding:6px 11px;flex:none}
+ dialog{width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 30px);border:1px solid #d6dfed;border-radius:15px;padding:21px;color:#19263a;box-shadow:0 12px 68px #142a542c}dialog::backdrop{background:#15223959}
+ h2{font-size:18px;margin:0}p{color:#54627b;margin:12px 0;font-size:13px;line-height:1.7}
+ .actions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}textarea{border-radius:8px;padding:11px;width:100%;min-height:130px;resize:vertical;color:inherit;font-size:15px;border:1px solid #cbd6e5}
+ #dl{background:#3056d8;color:white;border-color:#3056d8}#dl:hover{background:#2047bd}#msg{color:#274ac4;min-height:20px;margin:4px 0 9px}#hide{font-size:21px;width:30px;height:30px;border:0;line-height:1}
+ @media(max-width:720px){header{height:48px;padding:0 11px;gap:8px}h1{font-size:12.5px;padding-left:9px;margin:0}.brand{font-size:17px;gap:4px}.brand svg{width:24px}.rev{display:none}.mode{font-size:11px}}
+ @media(max-width:580px){.brand strong{font-size:13px}.mode{display:none}header{height:51px}.brand{gap:4px}.brand svg{width:21px}header h1{font-size:11px;line-height:1.35;overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#openNote{margin-left:auto;padding:6px 8px;gap:4px;font-size:11px}textarea{font-size:16px}}
+ @media(max-width:490px){header{height:55px;position:relative;padding:0 10px;gap:5px;flex:none}.brand{align-self:flex-start;margin-top:5px}.brand strong{font-size:13px}.brand svg{height:22px}header h1{border:none;position:absolute;bottom:6px;left:11px;width:calc(100% - 139px);line-height:1.4;display:block;white-space:nowrap;color:#51647f;padding:0}#openNote{height:32px}}@media print{header,dialog{display:none}iframe,body{height:auto;overflow:visible}}
+ </style></head><body>
+ <header><div class="brand"><svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><path fill="#173ded" d="M2 28 20 19 38 28 20 37Z"/><g stroke="#fff" stroke-width="1.8"><path fill="#335bff" d="M1 20 20 10 39 20 20 30Z"/><path fill="#456fff" d="M1 11 20 1 39 11 20 21Z"/></g></svg><strong>ダレデモ<em>マスター</em></strong></div>
+ <h1 title="未対応案件の通知">未対応案件の通知</h1><span class="rev">試作品 v1</span>
+ <span class="mode"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"><path d="M12 2Q15 5 20 6V12Q20 18 12 22 4 18 4 12V6Q9 5 12 2ZM8 12L11 15 16 9"/></svg>外部送信なし</span>
+ <button id="openNote" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V11M17 4L9 12 8 16 12 15 21 6Q22 5 20 3 19 2 17 4ZM16 5L19 8"/></svg>改善点を伝える</button></header>
+ <iframe title="試作品" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-downloads" srcdoc="&lt;!DOCTYPE html&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; script-src &#39;unsafe-inline&#39;; img-src data: blob:; font-src data:; connect-src &#39;none&#39;; base-uri &#39;none&#39;; object-src &#39;none&#39;; form-action &#39;none&#39;; frame-src &#39;none&#39;&quot;&gt;&lt;meta name=&quot;referrer&quot; content=&quot;no-referrer&quot;&gt;
+&lt;html lang=&quot;ja&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;title&gt;案件フォロー｜営業チーム&lt;/title&gt;
+&lt;style&gt;
+.tdp {
+  --tdp-canvas:#f7f7f4; --tdp-surface:#fff; --tdp-ink:#2f2f2f; --tdp-secondary:#474747;
+  --tdp-muted:#78828f; --tdp-readable:#5e6b82; --tdp-navy:#16325c;
+  --tdp-line:#e3e8f0; --tdp-rule:#eef1f6; --tdp-field:#d4dbe6; --tdp-grid:#dbe3ee;
+  --tdp-blue:#3e63dd; --tdp-hover:#3358cc; --tdp-tint:#eff4fb; --tdp-selected:#dfeafb;
+  --tdp-side:#171a20; --tdp-nav:#99a1ae; --tdp-danger:#b5483c; --tdp-alert:#fbeceb;
+  --tdp-card-shadow:0 1px 2px rgb(0 0 0 / 4%),0 2px 4px rgb(0 0 0 / 3%);
+  --tdp-float-shadow:0 2px 6px rgb(0 0 0 / 5%),0 12px 28px rgb(0 0 0 / 10%);
+  --tdp-bar:52px; --tdp-rail:212px; --tdp-radius:8px;
+  font:400 13px/1.5 &quot;Inter Variable&quot;,Inter,&quot;Noto Sans JP Variable&quot;,&quot;Noto Sans JP&quot;,system-ui,-apple-system,&quot;Hiragino Kaku Gothic ProN&quot;,&quot;Yu Gothic&quot;,sans-serif;
+  background:var(--tdp-canvas); color:var(--tdp-ink); color-scheme:light; text-align:left;
+}
+.tdp,.tdp *,.tdp *::before,.tdp *::after { box-sizing:border-box }
+.tdp [hidden] { display:none!important }
+.tdp :where(h1,h2,h3,p,dl,dd,figure,form) { margin:0 }
+.tdp :where(button,input,select,textarea) { font:inherit; color:inherit; margin:0; min-width:0; accent-color:var(--tdp-blue) }
+.tdp :where(button) { border:0; background:none; padding:0; cursor:pointer }
+.tdp :where(a) { color:var(--tdp-blue); text-decoration:none }
+.tdp :where(a:hover) { text-decoration:underline }
+.tdp :where(:focus-visible) { outline:2px solid var(--tdp-blue); outline-offset:2px }
+.tdp :where(button:disabled) { background:var(--tdp-rule); color:var(--tdp-muted); cursor:default }
+.tdp :where(svg.t-icon) { width:16px; height:16px; flex:none; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.8 }
+
+
+html,body{margin:0;height:100%}body.tdp{--ink:#1c2538;--muted:#616e83;--line:#e2e7ef;--soft:#f6f7fb;--blue:#3056d8;--red:#c83b40;--focus:#355ddb;--tdp-blue:var(--blue);--num:&#39;Inter&#39;,&#39;Segoe UI&#39;,Arial,sans-serif;font-family:Inter,&#39;Segoe UI&#39;,&#39;Noto Sans JP&#39;,&#39;Noto Sans CJK JP&#39;,&#39;Hiragino Kaku Gothic ProN&#39;,&#39;Yu Gothic UI&#39;,&#39;Meiryo&#39;,sans-serif;font-size:13px;line-height:1.55;letter-spacing:.005em;color:var(--ink);background:#f7f8fb;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}button{transition:background-color .13s,color .13s,box-shadow .13s,border-color .13s}button:disabled{opacity:.53;cursor:default;pointer-events:none}input[type=checkbox]{width:16px;height:16px;vertical-align:middle;cursor:pointer;accent-color:var(--blue)}svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75;flex:none;vertical-align:middle}
+.flex,.between,.inline,.pair,.btn,.person,.chip,.stamp,.identity,.tabs,.toolbar,.sidebtn,.row-name,.tiny,.tab,.sort,.empty,.kicker,.actions,.edit-foot,.hint,.stage,.tools,.sectionHead,.nhead{display:flex;align-items:center;gap:8px;min-width:0}.between,.sectionHead,.edit-foot,.nhead{justify-content:space-between}
+.sr{position:absolute;clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;overflow:hidden}
+#app{height:100vh;height:100dvh;display:grid;grid-template-columns:212px minmax(0,1fr);position:relative;isolation:isolate}
+.t-nav{grid-column:1;grid-row:1;background:#181e2a;color:#f8f9fd;padding:0 12px 14px;display:flex;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#424a57 transparent;z-index:4}
+.identity{gap:11px;padding:23px 7px 22px;border-bottom:1px solid #303643;margin-bottom:5px}
+.identity strong{font-size:14px;font-weight:650;letter-spacing:.025em}.identity small{display:block;color:#aebacc;font-size:11px;margin-top:2px}
+.brandBox{display:grid;place-items:center;border-radius:9px;width:35px;height:35px;background:#323c50;color:#e9edfe;box-shadow:inset 0 0 0 1px #ffffff0f}.brandBox svg{width:20px;height:20px}
+.navtitle{font-size:11px;color:#97a5bc;margin:18px 10px 8px;font-weight:600;letter-spacing:.065em}.sidebtn{width:100%;text-align:left;padding:0 11px;min-height:39px;border-radius:7px;color:#c6d0e0;font-weight:500;gap:11px;margin:2px 0;line-height:1.45}.sidebtn&gt;svg{color:#a8b5c9}.sidebtn[aria-pressed=true]{font-weight:600;color:white;background:#303a50}.sidebtn[aria-pressed=true]&gt;svg{color:#9fbaff}.sidebtn:not([aria-pressed=true]):hover,.util button:hover{background:#ffffff0d;color:white}
+.t-nav :focus-visible{outline-color:white}.sidebtn .n{margin-left:auto;min-width:21px;border-radius:5px;text-align:center;color:#aab7cd;font:500 12px/20px var(--num)}
+.sidebtn[aria-pressed=true] .n{background:#46546f;color:#fff}.sidebtn .av{width:23px;height:23px;font-size:11px}.sidebtn.who{min-height:38px;padding-left:9px}
+#owners{padding-bottom:14px}.util{margin-top:auto;padding-top:12px;border-top:1px solid #303643}.util button{color:#c0cbdd;font-size:12px;min-height:34px}
+#scrim{display:none}.t-main{grid-column:2;grid-row:1;min-width:0;overflow:auto;scrollbar-width:thin;display:flex;flex-direction:column;container:list/inline-size}
+.work{width:100%;max-width:1650px;padding:25px clamp(19px,2.3vw,40px) 20px;margin:0 auto;display:flex;flex-direction:column;min-height:0;flex:1}
+.kicker{color:var(--muted);font-size:12px;gap:7px;line-height:20px;margin-bottom:9px}.kicker svg{width:15px;height:15px}
+.kicker .sep{height:12px;border-left:1px solid #cdd4df;margin:0 3px}.kicker .sam{font-size:11.5px}
+h1{font-size:24px;letter-spacing:.03em;font-weight:700;line-height:1.42}.sectionHead{align-items:center;gap:14px;flex-wrap:wrap}.titleCount{color:#68748a;font-weight:500;font-size:14px;margin-left:3px;white-space:nowrap}
+.btn{display:inline-flex;justify-content:center;white-space:nowrap;padding:0 14px;height:36px;gap:7px;border-radius:7px;font-size:13px;font-weight:550;line-height:1.4;box-shadow:0 1px 2px #19264506;background:white;border:1px solid #d6dde7;color:#33435c}
+.btn:hover:enabled,.tiny:hover:enabled{background:#f0f4fb;color:var(--blue);border-color:#c7d3ea}
+.btn.primary{background:var(--blue);box-shadow:0 2px 3px #143a9a14;border-color:var(--blue);color:white;font-weight:600}.btn.primary:hover:enabled{color:#fff;background:#2547bd;border-color:#2547bd}
+.btn svg{width:16px;height:16px}.tiny{display:inline-flex;justify-content:center;color:#62728b;border:1px solid transparent;border-radius:6px;width:32px;height:32px;flex:none}.tiny svg{height:18px;width:18px}
+.hint{margin:10px 0 0;font-size:12.5px;line-height:1.7;color:#56667e;overflow-wrap:anywhere;display:block}.hint button{font-weight:600;color:#2851c8}
+.hint button:hover{text-decoration:underline}.actions{flex-wrap:wrap;gap:9px}.toolbar{justify-content:space-between;flex-wrap:wrap;position:relative;gap:12px;margin:23px 0 14px}
+.tabs{padding:3px;border-radius:8px;background:#e9edf4;gap:1px;flex:none}.tab{padding:6px 12px;color:#526079;font-size:12.5px;border-radius:6px;height:30px;white-space:nowrap;gap:7px;font-weight:500;justify-content:center}
+.tab:hover{color:var(--blue)}.tab[aria-pressed=true]{background:white;color:#2149bf;font-weight:650;box-shadow:0 1px 4px #223b6920}
+.tab .n{font:600 12.5px/1 var(--num);color:#617188}.tab[aria-pressed=true] .n{color:inherit}.tab .n.risk{color:#bc3737}
+.tools{gap:8px;flex-wrap:nowrap}.search{display:flex;align-items:center;gap:8px;padding:0 9px;border:1px solid #dbe1eb;border-radius:7px;background:white;color:#718096;height:35px;width:clamp(190px,18vw,286px)}
+.search:focus-within{box-shadow:0 0 0 3px #3056d813;border-color:#6482ea}.search input{padding:0;height:32px;background:none;color:var(--ink);width:100%;border:none;outline:none;font-size:12.5px}
+.search input::placeholder{color:#6b788d}.search kbd{padding:0 5px;font:12px/16px var(--num);color:#6f7c8f;border:1px solid var(--line);border-radius:4px}.tools .btn{height:35px;padding:0 11px;font-size:12.5px}
+.panel{min-height:194px;flex:1;overflow:hidden;background:white;border-radius:11px;border:1px solid #dce3ed;box-shadow:0 1px 3px #16356805;display:flex;flex-direction:column}
+.gridbox{overflow:auto;flex:1;min-height:0;scrollbar-color:#ccd4df transparent;scrollbar-width:thin;scroll-padding-top:43px}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;text-align:left}
+th{height:39px;background:#f2f5fa;position:sticky;z-index:1;top:0;color:#536480;font-size:11.8px;font-weight:600;border-bottom:1px solid #e1e7f0}
+th,td{padding:0 10px}th.check,td.check{width:43px;text-align:center;padding:0 0 0 5px}th.stagecol{width:13%}th.owncol{width:15.1%}th.money{width:14%;text-align:right;padding-right:23px}th.datecol{width:17%}th.end{width:63px;text-align:center;padding:0 8px 0 0}
+.sort{font-weight:inherit;gap:4px;font-size:inherit}.sort svg{width:13px;height:13px}.sort:hover{color:var(--blue)}th.money .sort{margin-left:auto}
+td{border-bottom:1px solid #ebeff5;height:64px;color:#34435b;font-size:13px}tr:last-child td{border-bottom:0}tbody tr{cursor:pointer;background:white}tbody tr:hover{background:#f7faff}tbody tr.sel{background:#f2f6ff}
+td.end{padding:0 9px 0 0;text-align:right}.task{min-width:0;width:100%;text-align:left;display:block;line-height:1.52;border-radius:4px}
+.task b,.task small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.task b{font-weight:620;font-size:13.5px;color:#15253d}.task small{font-size:11.8px;color:#627188;margin-top:3px}.task:hover b{color:var(--blue)}
+.stage{display:inline-flex;white-space:nowrap;padding:3px 8px;font-size:11.5px;line-height:1.48;border-radius:5px;gap:6px;letter-spacing:.005em;color:var(--st);background:var(--bg);font-weight:550}
+.stage:before{content:&#39;&#39;;width:6px;height:6px;border-radius:50%;background:var(--st)}.stage[data-s=&quot;0&quot;]{--st:#3e649f;--bg:#edf3ff}.stage[data-s=&quot;1&quot;]{--st:#7650af;--bg:#f3efff}.stage[data-s=&quot;2&quot;]{--st:#966112;--bg:#fdf5e5}.stage[data-s=&quot;3&quot;]{--st:#167767;--bg:#e6f6ef}.stage[data-s=&quot;4&quot;]{--st:#526177;--bg:#eff2f7}
+.person{gap:8px;white-space:nowrap;font-size:12.5px}.av{display:inline-grid;place-items:center;flex:none;font-size:12px;color:var(--fg);background:var(--av);border-radius:50%;font-weight:600;width:26px;height:26px}
+.av[data-p=&quot;0&quot;]{--av:#dceaff;--fg:#2555b1}.av[data-p=&quot;1&quot;]{--av:#d8f2ed;--fg:#0c6a62}.av[data-p=&quot;2&quot;]{--av:#ffe9d8;--fg:#975022}.av[data-p=&quot;3&quot;]{--av:#ece5ff;--fg:#6243a5}.av[data-p=&quot;4&quot;]{--av:#f9dfeb;--fg:#92476b}
+td.money{text-align:right;padding-right:23px;font-family:var(--num);font-size:13px;font-weight:500;color:#263651;white-space:nowrap}
+.stamp{font-size:12.5px;gap:7px;white-space:nowrap;color:#425574}.stamp strong{font-weight:600}.stamp em{font-size:11px;font-weight:600;font-style:normal;line-height:20px;border-radius:4px;padding:0 6px;background:#feecee;color:#c4363b}.stamp.hot{color:#c0393f}.stamp em.ok{background:#e5f6ee;color:#1e7856}
+.tiny.done{background:white;border-color:#d9e0eb;border-radius:50%;color:#697d9c;width:27px;height:27px}.done svg{width:15px;height:15px;stroke-width:2}.tiny.done:hover:enabled,.tiny.done.restore{background:#e5f6ee;border-color:#bfddd2;color:#15765c}
+.foot{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid #e7ebf1;color:var(--muted);font-size:12px;flex-wrap:wrap}
+.foot b{font-weight:600;color:#2d3a52}.foot .pair{gap:13px}.foot .pair+.pair{margin-left:auto}.link{color:var(--blue);font-weight:600}.link:hover{text-decoration:underline}
+.empty{flex-direction:column;text-align:center;justify-content:center;min-height:152px;height:100%;gap:8px;color:var(--muted);padding:20px 8px}.empty strong{font-size:14px;color:var(--ink)}.empty svg{width:28px;height:28px;color:#7788a4;margin-bottom:5px}
+.row-name&gt;.av{display:none}.mobileMeta,.mobileOnly,#phoneMenu{display:none}
+dialog{color:var(--ink);background:white;border:1px solid #dce3f0;border-radius:16px;padding:0;width:min(540px,calc(100vw - 28px));max-width:none;max-height:calc(100dvh - 36px);overflow:auto;box-shadow:0 18px 80px #1025492c;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(19,30,51,.36)}
+dialog[open]{animation:rise .16s ease-out}@keyframes rise{from{transform:translateY(7px);opacity:.5}}
+.nhead{padding:17px 22px;border-bottom:1px solid #e7ecf2}.nhead h2{font-size:17px;font-weight:650}.nhead .tiny{margin-right:-6px}
+.edit{padding:20px 23px 22px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:15px 16px}.fields label,.lineLabel{font-weight:600;font-size:12px;color:#475774;display:flex;flex-direction:column;gap:6px}.wide{grid-column:1/-1}
+.fields input,.fields select,.fields textarea,.boxText{background:white;border:1px solid #d0d9e8;border-radius:7px;width:100%;padding:9px 11px;line-height:1.5;font-size:14px;color:var(--ink);font-weight:400}
+.fields input:focus,.fields select:focus,.fields textarea:focus,.boxText:focus{outline:2px solid #3e63dd36;outline-offset:1px;border-color:#6984eb}
+.fields textarea{resize:vertical}.edit-foot{padding:16px 22px;border-top:1px solid var(--line);gap:12px;flex-wrap:wrap}.edit-foot .actions{margin-left:auto}
+.subtle{font-size:12px;color:#586982}.req{color:#bc4447;font-size:11px;font-weight:550;margin-left:5px}
+.danger,.error{font-size:12px;color:#bf313b}.error:not(:empty){margin-top:12px}.danger:hover{text-decoration:underline}
+#notice{width:min(790px,calc(100vw - 34px))}#notice .nhead{padding:19px 23px}#notice .nhead span{color:#526581;font-size:12px;font-weight:450}
+.notifyMain{display:grid;grid-template-columns:196px minmax(0,1fr);min-height:340px}.recipients{border-right:1px solid var(--line);padding:15px 11px;background:#f8f9fc}
+.recipients .subtle{margin:5px 10px 10px}.recipient{display:flex;align-items:center;gap:9px;width:100%;padding:11px 9px;font-size:13px;white-space:nowrap;border:1px solid transparent;border-radius:8px;color:#324460;margin-bottom:4px}
+.recipient:hover{background:#ebeff6}.recipient[aria-pressed=true]{background:#e9efff;color:#204ab2;font-weight:600;border-color:#d2dfff}
+.recipient small{margin-left:auto;font:600 12px/1.4 var(--num)}.recipient .av{background:white;color:var(--fg);font-weight:650;box-shadow:0 0 0 1px #16325c0a}
+.letter{min-width:0;padding:19px 23px 20px}.letter .between{gap:10px;flex-wrap:wrap}.letter .person{font-size:14px;font-weight:620}
+.boxText{width:100%;resize:vertical;min-height:172px;line-height:1.85;font-size:14px;color:#1a304d;display:block;margin-top:13px;background:#fbfcff;padding:15px}
+.linebar{font-size:11.5px;color:var(--muted);margin-top:9px}.linebar .link{font-weight:550}.linebar svg{width:13px;height:13px}
+.letterActions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;margin-top:6px}.tinyLabel{font-size:11.5px;color:#516885}.testmsg{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.55;padding:13px 20px;border-top:1px solid var(--line);color:#54657f}
+#copyState{margin-top:5px;min-height:19px;color:#2852c4;font-size:12px}.confirmText{font-size:14px;color:#43536c;margin:19px 24px;line-height:1.9}
+#app[data-open=true]~#toast,dialog[open]~#toast{display:none}#toast{position:fixed;pointer-events:none;z-index:2;bottom:24px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;min-width:200px;width:max-content;max-width:calc(100% - 30px);background:#182335;color:white;padding:13px 16px;border-radius:9px;box-shadow:0 6px 25px #2436572a;font-size:13px}#toast button{pointer-events:auto;white-space:nowrap;color:#a9c6ff}
+@media(max-width:1120px){#app{grid-template-columns:174px minmax(0,1fr)}.t-nav{padding:0 8px 10px}.sidebtn{gap:8px;min-height:35px}.identity{padding:17px 7px}.work{padding:18px 15px 14px}.tools .btn{font-size:12px}}
+@media(max-width:960px){#app{grid-template-columns:0 minmax(0,1fr)}.t-nav{display:none}#phoneMenu{display:inline-flex;width:33px;height:32px;background:white;border:1px solid #d9e1eb;margin-right:2px}
+ #app[data-open=true] .t-nav{display:flex;width:min(228px,86vw);position:absolute;inset:0 auto 0 0;padding:0 12px 12px;box-shadow:10px 0 30px #1c294229}
+ #app[data-open=true] #scrim{display:block;position:absolute;inset:0;background:#0d172e66;z-index:3}
+ #app[data-open=true] #closeNav{display:inline-flex;margin-left:auto;color:white}#app[data-open=true] #closeNav:hover{color:#162543}
+}
+@container list (max-width:960px){.tools .btn{padding:0 9px}.search{width:202px}.tab{padding-inline:10px}.tools{gap:6px}th,td{padding:0 6px}th.end{width:50px}.task b{font-size:13px}.person{font-size:12px;gap:5px}th.money,td.money{padding-right:12px}.stamp{gap:4px}}
+@container list (max-width:840px){td.money,th.money{display:none}th.stagecol{width:15%}th.owncol{width:17%}th.datecol{width:20%}.tools .btn span{display:none}.tools .btn{width:35px}.tools .btn svg{width:17px}.search{width:181px}.tab{padding-inline:8px;font-size:12px;gap:5px}.toolbar{margin-top:16px}.titleCount{font-size:13px}.kicker{margin-bottom:7px}.btn{padding:0 11px}.person{font-size:12px}.work{padding:14px 16px 12px}h1{font-size:21px}}
+@container list (max-width:705px){.toolbar{gap:9px;margin:15px 0 10px}.tools,.tabs{width:100%}.tab{flex:1;padding-inline:6px}.search{width:auto;flex:1}.tools .btn span{display:inline}.tools .btn{width:auto}.hint{font-size:12px}.owncol{display:none}.datecol{width:25%!important}th.stagecol{width:20%}}
+@container list (max-width:560px){
+ .work{padding:14px 13px 10px}.sectionHead{gap:10px}.sectionHead .actions{justify-content:flex-end}.sectionHead .btn{height:34px;font-size:12px;padding-inline:10px}.sectionHead .btn:not(.primary) span{display:none}.sectionHead .btn:not(.primary){width:34px;padding:0}
+ .sectionHead .actions{gap:6px}h1{font-size:19px}.titleCount{display:none}.hint{font-size:12px;line-height:1.6;margin-top:9px}.kicker{font-size:11.5px}.tab{padding:5px 3px;height:31px;font-size:11.5px;gap:4px}.tab .n{font-size:11px}
+ .tools .btn span,.search kbd{display:none}.tools .btn{width:36px}.search input{font-size:16px}.search input::placeholder{font-size:13px}.search{height:37px}
+ .panel{border-radius:9px}.gridbox{scroll-padding-top:36px}
+ th.check,td.check{width:31px;padding:0 0 0 5px}th.stagecol,td.stagecol{display:none}th.datecol{width:74px!important}th.end{width:39px;padding:0 4px 0 0}th,td{padding:0 4px}td.end{padding-right:7px}.tiny.done{width:26px;height:26px}th{height:35px;font-size:11px}
+ td{height:78px}.stamp{flex-direction:column;align-items:flex-start;font-size:11.5px;gap:3px}.stamp em{font-size:10px;line-height:17px}.task small{font-size:11px}.task b{font-size:13px}.mobileMeta{display:flex;align-items:center;gap:7px;color:#576980;font-size:11px;margin-top:3px}.mobileMeta i{width:3px;height:3px;background:#94a4ba;border-radius:50%}
+ .foot{font-size:11.5px;padding:9px 10px;gap:8px}.foot .pair{gap:10px}.foot .ttl{display:none}.foot .pair+.pair{margin-left:0}.tabs{padding:2px}
+}
+@media(max-width:660px){
+ #toast{bottom:58px;font-size:12px;padding:10px 14px;gap:10px;justify-content:center}dialog{border-radius:13px;max-height:calc(100dvh - 20px);width:calc(100vw - 20px)}#notice{width:calc(100vw - 20px)}
+ .nhead,#notice .nhead{padding:12px 14px;gap:7px}#notice .nhead h2{font-size:15px}#notice .nhead span{font-size:11px}
+ .fields{gap:11px;grid-template-columns:1fr}.edit,.letter{padding:15px}.fields input,.fields select,.fields textarea,.boxText{font-size:16px}.edit-foot{padding:13px 15px}
+ .notifyMain{display:block}.recipients{padding:8px;display:flex;gap:6px;border-bottom:1px solid var(--line);border-right:0;overflow-x:auto;scrollbar-width:thin}.recipients .subtle{display:none}.recipient{width:auto;flex:none;gap:5px;margin:0;padding:6px 9px}.recipient .av{width:22px;height:22px}
+ .letter .person{font-size:13px}.letterActions{margin-top:13px}.letterActions .btn{flex:1}.testmsg{font-size:11px;padding:11px 13px}
+}
+@media(max-width:660px){
+ .recipients{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:7px}
+ .recipient{font-size:12px;justify-content:center;gap:5px;padding:8px 2px}
+ .recipient small{margin:0;font-size:11px}.recipient .av{display:none}
+}
+@media(max-width:366px){.task b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12px}.task{padding:6px 0}.recipient{font-size:11px;gap:3px}.recipient small{font-size:10px}}
+@media(max-width:345px){.sectionHead .actions .primary svg{display:none}.sectionHead .actions .primary{padding-inline:7px}.tab{font-size:11px;gap:2px;padding-inline:1px}.tab .n{font-size:10px}h1{font-size:17px}.letterActions .btn{padding-inline:4px}.letterActions{gap:6px}.letter{padding:11px}}
+@media(max-height:600px){.work{padding-top:12px;padding-bottom:9px}.kicker{display:none}.toolbar{margin:12px 0 9px}.identity{padding:9px 7px}.hint{margin-top:5px}.navtitle{margin-top:10px}.foot{padding-block:8px}td{height:54px}.t-nav{padding-bottom:10px}.boxText{min-height:115px}.notifyMain{min-height:260px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+&lt;/style&gt;&lt;/head&gt;
+&lt;body class=&quot;tdp&quot;&gt;
+&lt;div class=&quot;t-shell&quot; id=&quot;app&quot;&gt;
+&lt;nav aria-label=&quot;営業チームの案件&quot; class=&quot;t-nav&quot; id=&quot;side&quot;&gt;
+ &lt;div class=&quot;identity&quot;&gt;&lt;div class=&quot;brandBox&quot; data-i=&quot;case&quot;&gt;&lt;/div&gt;&lt;div&gt;&lt;strong&gt;営業チーム&lt;/strong&gt;&lt;small&gt;案件フォロー&lt;/small&gt;&lt;/div&gt;&lt;button class=&quot;tiny mobileOnly&quot; id=&quot;closeNav&quot; aria-label=&quot;メニューを閉じる&quot; data-i=&quot;x&quot;&gt;&lt;/button&gt;&lt;/div&gt;
+ &lt;div class=&quot;navtitle&quot;&gt;案件管理&lt;/div&gt;&lt;div id=&quot;views&quot;&gt;&lt;/div&gt;
+ &lt;div class=&quot;navtitle&quot;&gt;担当者で絞り込む&lt;/div&gt;&lt;div id=&quot;owners&quot;&gt;&lt;/div&gt;
+ &lt;div class=&quot;util&quot;&gt;&lt;button id=&quot;resetData&quot; class=&quot;sidebtn&quot;&gt;&lt;span data-i=&quot;reset&quot;&gt;&lt;/span&gt;サンプルを初期化&lt;/button&gt;&lt;button id=&quot;about&quot; class=&quot;sidebtn&quot;&gt;&lt;span data-i=&quot;help&quot;&gt;&lt;/span&gt;使い方&lt;/button&gt;&lt;/div&gt;
+&lt;/nav&gt;&lt;div class=&quot;t-scrim&quot; id=&quot;scrim&quot;&gt;&lt;/div&gt;
+&lt;main class=&quot;t-main&quot; id=&quot;main&quot;&gt;&lt;div class=&quot;work t-list&quot;&gt;
+ &lt;div class=&quot;kicker&quot;&gt;&lt;span data-i=&quot;date&quot;&gt;&lt;/span&gt;&lt;span id=&quot;today&quot;&gt;&lt;/span&gt;&lt;i class=&quot;sep&quot;&gt;&lt;/i&gt;&lt;span class=&quot;sam&quot;&gt;サンプルデータ&lt;/span&gt;&lt;/div&gt;
+ &lt;div class=&quot;sectionHead&quot;&gt;
+  &lt;div class=&quot;flex&quot;&gt;&lt;button id=&quot;phoneMenu&quot; data-i=&quot;menu&quot; class=&quot;tiny&quot; aria-expanded=&quot;false&quot; aria-label=&quot;担当者・メニューを開く&quot; aria-controls=&quot;side&quot;&gt;&lt;/button&gt;&lt;h1 id=&quot;heading&quot;&gt;未対応案件&lt;/h1&gt;&lt;span class=&quot;titleCount&quot; id=&quot;total&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+  &lt;div class=&quot;actions&quot;&gt;&lt;button class=&quot;btn&quot; id=&quot;add&quot; aria-label=&quot;案件を追加&quot; title=&quot;案件を追加&quot;&gt;&lt;i data-i=&quot;plus&quot;&gt;&lt;/i&gt;&lt;span&gt;案件を追加&lt;/span&gt;&lt;/button&gt;&lt;button id=&quot;compose&quot; class=&quot;btn primary&quot;&gt;&lt;i data-i=&quot;send&quot;&gt;&lt;/i&gt;通知文を作成&lt;/button&gt;&lt;/div&gt;
+ &lt;/div&gt;
+ &lt;div id=&quot;lead&quot; class=&quot;hint&quot;&gt;&lt;/div&gt;
+ &lt;div class=&quot;toolbar&quot;&gt;
+  &lt;div class=&quot;tabs&quot; id=&quot;dates&quot; aria-label=&quot;対応期限で絞り込む&quot; role=&quot;group&quot;&gt;&lt;/div&gt;
+  &lt;div class=&quot;tools&quot;&gt;&lt;label class=&quot;search&quot;&gt;&lt;span data-i=&quot;search&quot;&gt;&lt;/span&gt;&lt;input id=&quot;find&quot; type=&quot;search&quot; placeholder=&quot;案件・取引先を検索&quot; autocomplete=&quot;off&quot; aria-label=&quot;案件・取引先・担当者を検索&quot;&gt;&lt;kbd&gt;/&lt;/kbd&gt;&lt;/label&gt;
+   &lt;button class=&quot;btn&quot; id=&quot;csv&quot; title=&quot;表示中の案件をCSVで保存&quot; aria-label=&quot;CSV出力&quot;&gt;&lt;i data-i=&quot;download&quot;&gt;&lt;/i&gt;&lt;span&gt;CSV出力&lt;/span&gt;&lt;/button&gt;&lt;/div&gt;
+ &lt;/div&gt;
+ &lt;section class=&quot;panel&quot; aria-label=&quot;案件一覧&quot;&gt;
+  &lt;div class=&quot;gridbox&quot; id=&quot;scroll&quot;&gt;&lt;table&gt;
+   &lt;thead&gt;&lt;tr&gt;&lt;th class=&quot;check&quot;&gt;&lt;input id=&quot;selectAll&quot; type=&quot;checkbox&quot; aria-label=&quot;表示中の全案件を選択&quot;&gt;&lt;/th&gt;
+   &lt;th&gt;案件名 / 取引先&lt;/th&gt;&lt;th class=&quot;stagecol&quot;&gt;フェーズ&lt;/th&gt;&lt;th class=&quot;owncol&quot;&gt;担当者&lt;/th&gt;&lt;th class=&quot;money&quot;&gt;&lt;button class=&quot;sort&quot; data-sort=&quot;amount&quot;&gt;見込金額 &lt;i data-i=&quot;sort&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/th&gt;
+   &lt;th class=&quot;datecol&quot;&gt;&lt;button class=&quot;sort&quot; data-sort=&quot;due&quot;&gt;対応期限 &lt;i data-i=&quot;sort&quot;&gt;&lt;/i&gt;&lt;/button&gt;&lt;/th&gt;&lt;th class=&quot;end&quot; id=&quot;endText&quot;&gt;完了&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody id=&quot;rows&quot;&gt;&lt;/tbody&gt;
+  &lt;/table&gt;&lt;div class=&quot;empty&quot; hidden id=&quot;empty&quot;&gt;&lt;span data-i=&quot;search&quot;&gt;&lt;/span&gt;&lt;strong&gt;該当する案件はありません&lt;/strong&gt;&lt;button class=&quot;link&quot; id=&quot;clearEmpty&quot;&gt;未対応の全件を表示&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;
+  &lt;footer class=&quot;foot&quot;&gt;&lt;div class=&quot;pair&quot; id=&quot;count&quot; aria-live=&quot;polite&quot;&gt;&lt;/div&gt;&lt;div class=&quot;pair&quot; id=&quot;summary&quot;&gt;&lt;/div&gt;&lt;/footer&gt;
+ &lt;/section&gt;
+&lt;/div&gt;&lt;/main&gt;
+&lt;/div&gt;
+&lt;dialog id=&quot;editor&quot; aria-labelledby=&quot;editTitle&quot;&gt;&lt;form id=&quot;editForm&quot; novalidate&gt;
+&lt;div class=&quot;nhead&quot;&gt;&lt;h2 id=&quot;editTitle&quot;&gt;案件を追加&lt;/h2&gt;&lt;button type=&quot;button&quot; data-close class=&quot;tiny&quot; aria-label=&quot;閉じる&quot; data-i=&quot;x&quot;&gt;&lt;/button&gt;&lt;/div&gt;
+&lt;div class=&quot;edit&quot;&gt;
+&lt;div class=&quot;fields&quot;&gt;
+&lt;label class=&quot;wide&quot;&gt;&lt;span&gt;案件名&lt;span class=&quot;req&quot;&gt;必須&lt;/span&gt;&lt;/span&gt;&lt;input id=&quot;task&quot; maxlength=&quot;120&quot; required placeholder=&quot;例　試作品の評価結果を確認&quot;&gt;&lt;/label&gt;
+&lt;label class=&quot;wide&quot;&gt;&lt;span&gt;取引先&lt;span class=&quot;req&quot;&gt;必須&lt;/span&gt;&lt;/span&gt;&lt;input id=&quot;customer&quot; maxlength=&quot;90&quot; required placeholder=&quot;取引先名&quot;&gt;&lt;/label&gt;
+&lt;label&gt;担当者&lt;select id=&quot;assignee&quot;&gt;&lt;/select&gt;&lt;/label&gt;&lt;label&gt;フェーズ&lt;select id=&quot;phase&quot;&gt;&lt;/select&gt;&lt;/label&gt;
+&lt;label&gt;&lt;span&gt;対応期限&lt;span class=&quot;req&quot;&gt;必須&lt;/span&gt;&lt;/span&gt;&lt;input type=&quot;date&quot; required min=&quot;2000-01-01&quot; max=&quot;2100-12-31&quot; id=&quot;due&quot;&gt;&lt;/label&gt;
+&lt;label&gt;見込金額（円）&lt;input id=&quot;amount&quot; type=&quot;text&quot; inputmode=&quot;numeric&quot; maxlength=&quot;16&quot; placeholder=&quot;未定&quot;&gt;&lt;/label&gt;
+&lt;label class=&quot;wide&quot;&gt;対応メモ&lt;input id=&quot;memo&quot; maxlength=&quot;350&quot; placeholder=&quot;次のアクションや注意点を記入&quot;&gt;&lt;/label&gt;
+&lt;/div&gt;
+&lt;div id=&quot;error&quot; class=&quot;error&quot; role=&quot;alert&quot;&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;edit-foot&quot;&gt;&lt;span class=&quot;subtle&quot;&gt;変更はこの画面を開いている間のみ有効です。&lt;/span&gt;&lt;div class=&quot;actions&quot;&gt;&lt;button class=&quot;btn&quot; type=&quot;button&quot; data-close&gt;キャンセル&lt;/button&gt;&lt;button class=&quot;btn primary&quot; type=&quot;submit&quot; id=&quot;save&quot;&gt;保存する&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/form&gt;&lt;/dialog&gt;
+&lt;dialog id=&quot;notice&quot; aria-labelledby=&quot;noticeTitle&quot;&gt;
+ &lt;div class=&quot;nhead&quot;&gt;&lt;div class=&quot;flex&quot;&gt;&lt;h2 id=&quot;noticeTitle&quot;&gt;送信前に確認&lt;/h2&gt;&lt;span id=&quot;groupCount&quot;&gt;&lt;/span&gt;&lt;/div&gt;&lt;button data-close aria-label=&quot;閉じる&quot; class=&quot;tiny&quot; data-i=&quot;x&quot;&gt;&lt;/button&gt;&lt;/div&gt;
+ &lt;div class=&quot;notifyMain&quot;&gt;&lt;div class=&quot;recipients&quot; id=&quot;recipients&quot;&gt;&lt;/div&gt;
+  &lt;div class=&quot;letter&quot;&gt;
+   &lt;div class=&quot;between&quot;&gt;&lt;div id=&quot;recipientName&quot;&gt;&lt;/div&gt;&lt;span class=&quot;tinyLabel&quot;&gt;LINE WORKS 用の下書き&lt;/span&gt;&lt;/div&gt;
+   &lt;textarea id=&quot;draft&quot; class=&quot;boxText&quot; rows=&quot;8&quot; maxlength=&quot;16000&quot; aria-label=&quot;通知文の下書き&quot; spellcheck=&quot;false&quot;&gt;&lt;/textarea&gt;
+   &lt;div class=&quot;between linebar&quot;&gt;&lt;span id=&quot;size&quot;&gt;&lt;/span&gt;&lt;button id=&quot;revert&quot; class=&quot;link&quot;&gt;&lt;i data-i=&quot;reset&quot;&gt;&lt;/i&gt; 元の文面に戻す&lt;/button&gt;&lt;/div&gt;
+   &lt;div id=&quot;copyState&quot; role=&quot;status&quot;&gt;&lt;/div&gt;
+   &lt;div class=&quot;letterActions&quot;&gt;&lt;button id=&quot;saveText&quot; class=&quot;btn&quot;&gt;&lt;i data-i=&quot;download&quot;&gt;&lt;/i&gt;全員分を保存&lt;/button&gt;&lt;button class=&quot;btn primary&quot; id=&quot;copyDraft&quot;&gt;&lt;i data-i=&quot;copy&quot;&gt;&lt;/i&gt;文面をコピー&lt;/button&gt;&lt;/div&gt;
+  &lt;/div&gt;
+ &lt;/div&gt;
+ &lt;div class=&quot;testmsg&quot;&gt;&lt;i data-i=&quot;shield&quot;&gt;&lt;/i&gt;試作中のため、LINE WORKS への送信は行いません。対応済みの案件は通知文から除きます。&lt;/div&gt;
+&lt;/dialog&gt;
+&lt;dialog id=&quot;info&quot; aria-labelledby=&quot;infoTitle&quot;&gt;&lt;div class=&quot;nhead&quot;&gt;&lt;h2 id=&quot;infoTitle&quot;&gt;&lt;/h2&gt;&lt;button data-close class=&quot;tiny&quot; aria-label=&quot;閉じる&quot; data-i=&quot;x&quot;&gt;&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;confirmText&quot; id=&quot;infoBody&quot;&gt;&lt;/div&gt;
+&lt;div class=&quot;edit-foot&quot;&gt;&lt;div class=&quot;actions&quot;&gt;&lt;button data-close class=&quot;btn&quot; id=&quot;cancelInfo&quot;&gt;閉じる&lt;/button&gt;&lt;button id=&quot;resetOK&quot; class=&quot;btn primary&quot;&gt;初期化する&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&lt;/dialog&gt;
+&lt;div role=&quot;status&quot; id=&quot;toast&quot; hidden&gt;&lt;/div&gt;
+&lt;script&gt;
+&#39;use strict&#39;;
+const $=id=&gt;document.getElementById(id);
+const h=s=&gt;String(s??&#39;&#39;).replace(/[&amp;&lt;&gt;&quot;&#39;]/g,c=&gt;({&#39;&amp;&#39;:&#39;&amp;amp;&#39;,&#39;&lt;&#39;:&#39;&amp;lt;&#39;,&#39;&gt;&#39;:&#39;&amp;gt;&#39;,&#39;&quot;&#39;:&#39;&amp;quot;&#39;,&quot;&#39;&quot;:&#39;&amp;#39;&#39;}[c]));
+const paths={
+case:&#39;M4 7h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM8 7V5q0-2 2-2h4q2 0 2 2v2M2 12q10 4 20 0M12 13v3&#39;,
+date:&#39;M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4M17 3v4M3 10h18M8 14h.2M12 14h.2M16 14h.2M8 17h.2M12 17h.2&#39;,
+menu:&#39;M3 5h18M3 12h18M3 19h18&#39;,x:&#39;M6 6l12 12M18 6 6 18&#39;,plus:&#39;M5 12h14M12 5v14&#39;,
+send:&#39;M21 3 3 10l8 3 3 8zM11 13 21 3&#39;,download:&#39;M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4&#39;,
+search:&#39;M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM15 15l6 6&#39;,
+help:&#39;M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14M12 17h.1&#39;,
+reset:&#39;M3 5v5h5M3 10a9 9 0 1 1 1 7&#39;,copy:&#39;M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM4 16q-1 0-1-2V5q0-2 2-2h10q1 0 1 2&#39;,
+sort:&#39;M8 20V4M4 8l4-4 4 4M16 4v16m-4-4 4 4 4-4&#39;,up:&#39;M12 20V4M5 11l7-7 7 7&#39;,down:&#39;M12 4v16m-7-7 7 7 7-7&#39;,
+done:&#39;M5 12l4.5 4.5L19 7&#39;,closed:&#39;M21 11V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3H16M8 11l4 4L22 4&#39;,
+inbox:&#39;M3 12l3-8h12l3 8v6q0 2-2 2H5q-2 0-2-2zM3 12h5l2 3h4l2-3h5&#39;,
+all:&#39;M3 6h.5M3 12h.5M3 18h.5M8 6h13M8 12h13M8 18h13&#39;,
+shield:&#39;M12 2q3 3 8 4v6q0 6-8 10-8-4-8-10V6q5-1 8-4ZM8.5 12l2.5 2.5 5-5&#39;
+};
+function svg(k){return &#39;&lt;svg aria-hidden=&quot;true&quot; viewBox=&quot;0 0 24 24&quot;&gt;&lt;path d=&quot;&#39;+paths[k]+&#39;&quot;/&gt;&lt;/svg&gt;&#39;}
+document.querySelectorAll(&#39;[data-i]&#39;).forEach(el=&gt;el.innerHTML=svg(el.dataset.i));
+const people=[&#39;佐藤 美咲&#39;,&#39;鈴木 拓海&#39;,&#39;田中 葵&#39;,&#39;山本 直樹&#39;,&#39;伊藤 結衣&#39;];
+const phases=[&#39;提案中&#39;,&#39;評価中&#39;,&#39;見積中&#39;,&#39;受注前&#39;,&#39;商談中&#39;];
+const today=new Date();today.setHours(12,0,0,0);
+const dateKey=n=&gt;{const d=new Date(today);d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,&#39;0&#39;),String(d.getDate()).padStart(2,&#39;0&#39;)].join(&#39;-&#39;)};
+const day=dateKey(0),fmt=s=&gt;s.slice(5).replace(&#39;-&#39;,&#39;/&#39;),dow=d=&gt;&#39;日月火水木金土&#39;[d.getDay()];
+$(&#39;today&#39;).textContent=today.getFullYear()+&#39;年&#39;+(today.getMonth()+1)+&#39;月&#39;+today.getDate()+&#39;日（&#39;+dow(today)+&#39;）&#39;;
+const seed=[
+ [&#39;再生PPの量産見積を提出&#39;,&#39;晴海モビリティ&#39;,0,2,3680000,0,&#39;成形条件と月間20tの前提を見積書に明記する。&#39;],
+ [&#39;食品トレーの試作結果を確認&#39;,&#39;青葉フードパック&#39;,1,1,1250000,0,&#39;耐熱性の評価結果を開発担当に聞く。&#39;],
+ [&#39;物流資材の切替案を送付&#39;,&#39;港南ロジサプライ&#39;,2,0,2250000,0,&#39;現行品との重量差を提案書に追記する。&#39;],
+ [&#39;初回ロットの納期を回答&#39;,&#39;東都リビング&#39;,0,3,840000,0,&#39;工場の出荷予定を確認してから回答。&#39;],
+ [&#39;試験成形の日程を調整&#39;,&#39;相模成形技研&#39;,3,1,1720000,-2,&#39;金型の準備状況を確認する。&#39;],
+ [&#39;年間契約の見積条件を確認&#39;,&#39;石庭マテリアル&#39;,4,2,5320000,-1,&#39;年間使用量をもとに単価を再計算する。&#39;],
+ [&#39;新規パッケージの提案書を共有&#39;,&#39;みなと日用品&#39;,1,0,960000,1,&#39;素材候補を二種類に絞り込む。&#39;],
+ [&#39;樹脂サンプルの発送手配&#39;,&#39;若葉エレクトロニクス&#39;,2,1,630000,1,&#39;物性表を同封する。&#39;],
+ [&#39;納入仕様書の最終確認&#39;,&#39;千景プロダクツ&#39;,3,3,2850000,3,&#39;先方の管理番号を確認する。&#39;],
+ [&#39;次回の技術打合せを設定&#39;,&#39;北浜ポリマー&#39;,4,4,4180000,4,&#39;生産技術担当も同席予定。&#39;],
+ [&#39;新製品の試作費用を提示&#39;,&#39;青葉フードパック&#39;,0,2,1420000,5,&#39;試作ロットと量産ロットを分ける。&#39;],
+ [&#39;品質評価の資料を送付&#39;,&#39;西町建装&#39;,1,1,920000,6,&#39;引張強度の評価表を共有。&#39;],
+ [&#39;年間調達量のヒアリング&#39;,&#39;石庭マテリアル&#39;,4,4,5320000,-4,&#39;調達担当から回答あり。&#39;,true],
+ [&#39;成形条件の資料を共有&#39;,&#39;相模成形技研&#39;,3,1,1720000,-3,&#39;評価用資料を送付済み。&#39;,true],
+ [&#39;見積書の発行&#39;,&#39;東都リビング&#39;,0,2,840000,-1,&#39;発行済み。&#39;,true]
+];
+const data=()=&gt;seed.map(([task,customer,owner,phase,amount,n,memo,closed=false],i)=&gt;({id:i+1,task,customer,owner,phase,amount,due:dateKey(n),memo,closed}));
+let items=data(),seq=items.length,view=0,owner=-1,filter=0,selected=new Set(),visible=[],sort=&#39;&#39;,dir=1,editId=0,returnFocus,undo,timer,groups=[],active=0;
+const names=[&#39;未対応案件&#39;,&#39;対応済み&#39;,&#39;すべての案件&#39;],icons=[&#39;inbox&#39;,&#39;closed&#39;,&#39;all&#39;],dates=[&#39;すべて&#39;,&#39;期限超過&#39;,&#39;本日期限&#39;,&#39;明日以降&#39;];
+const avatar=p=&gt;&#39;&lt;span aria-hidden=&quot;true&quot; class=&quot;av&quot; data-p=&quot;&#39;+p+&#39;&quot;&gt;&#39;+people[p][0]+&#39;&lt;/span&gt;&#39;;
+const person=p=&gt;&#39;&lt;span class=&quot;person&quot;&gt;&#39;+avatar(p)+people[p]+&#39;&lt;/span&gt;&#39;;
+const money=a=&gt;a==null?&#39;未定&#39;:&#39;¥&#39;+a.toLocaleString(&#39;ja-JP&#39;);
+const isView=(r,v=view)=&gt;v===2||r.closed===(v===1);
+const keyDate=r=&gt;r.due===day?2:r.due&lt;day?1:3;
+const norm=s=&gt;s.normalize(&#39;NFKC&#39;).toLowerCase().replace(/\s/g,&#39;&#39;);
+function sidebar(){
+ const V=items.filter(r=&gt;isView(r));
+ $(&#39;views&#39;).innerHTML=names.map((n,i)=&gt;`&lt;button class=&quot;sidebtn&quot; data-view=&quot;${i}&quot; aria-pressed=&quot;${i===view}&quot;&gt;${svg(icons[i])}${n}&lt;span class=&quot;n&quot;&gt;${items.filter(r=&gt;isView(r,i)).length}&lt;/span&gt;&lt;/button&gt;`).join(&#39;&#39;);
+ $(&#39;owners&#39;).innerHTML=people.map((n,i)=&gt;`&lt;button data-owner=&quot;${i}&quot; class=&quot;sidebtn who&quot; aria-pressed=&quot;${owner===i}&quot;&gt;${avatar(i)}${n}&lt;span class=&quot;n&quot;&gt;${V.filter(x=&gt;x.owner===i).length}&lt;/span&gt;&lt;/button&gt;`).join(&#39;&#39;);
+}
+function stamp(r){
+ const late=Math.round((new Date(day+&#39;T12:00:00&#39;)-new Date(r.due+&#39;T12:00:00&#39;))/86400000);
+ const info=r.closed?&#39;&lt;em class=&quot;ok&quot;&gt;完了&lt;/em&gt;&#39;:late&gt;0?&#39;&lt;em&gt;&#39;+late+&#39;日超過&lt;/em&gt;&#39;:late===0?&#39;&lt;em&gt;今日&lt;/em&gt;&#39;:&#39;&#39;;
+ return `&lt;span class=&quot;stamp ${!r.closed&amp;&amp;late&gt;=0?&#39;hot&#39;:&#39;&#39;}&quot;&gt;&lt;time title=&quot;${r.due}&quot; datetime=&quot;${r.due}&quot;&gt;${r.due.slice(0,4)===day.slice(0,4)?fmt(r.due):r.due.replaceAll(&#39;-&#39;,&#39;/&#39;)}&lt;/time&gt;${info}&lt;/span&gt;`;
+}
+function render(reset=false){
+ const vy=$(&#39;scroll&#39;).scrollTop;
+ const prev=document.activeElement;
+ const restore=[&#39;view&#39;,&#39;owner&#39;,&#39;filter&#39;,&#39;edit&#39;,&#39;check&#39;,&#39;finish&#39;].map(k=&gt;prev.dataset[k]!=null?&#39;[data-&#39;+k+&#39;=&quot;&#39;+prev.dataset[k]+&#39;&quot;]&#39;:&#39;&#39;).find(Boolean);
+ const q=norm($(&#39;find&#39;).value);
+ const local=items.filter(r=&gt;isView(r)&amp;&amp;(owner&lt;0||owner===r.owner)&amp;&amp;(!q||[r.task,r.customer,people[r.owner],phases[r.phase],r.memo].some(s=&gt;norm(s).includes(q))));
+ visible=local.filter(r=&gt;!filter||keyDate(r)===filter);
+ visible.sort((a,b)=&gt;{
+  if(sort===&#39;amount&#39;)return ((a.amount??-1)-(b.amount??-1))*dir;
+  if(sort===&#39;due&#39;)return a.due.localeCompare(b.due)*dir;
+  return Number(a.closed)-Number(b.closed)||Number(b.due===day)-Number(a.due===day)||a.due.localeCompare(b.due);
+ });
+ if(reset)selected.clear();
+ selected=new Set(visible.filter(r=&gt;selected.has(r.id)).map(r=&gt;r.id));
+ sidebar();$(&#39;heading&#39;).textContent=names[view];$(&#39;total&#39;).textContent=visible.length+&#39;件&#39;;
+ $(&#39;lead&#39;).innerHTML=(owner&gt;=0||q||filter||view!==0)?
+   `${owner===-1?&#39;全担当者&#39;:people[owner]}　/　${dates[filter]}　${q?&#39;検索結果　&#39;:&#39;&#39;}&lt;button data-clear&gt;絞り込みを解除&lt;/button&gt;`:
+   &#39;例えば、&lt;button data-filter=&quot;2&quot;&gt;「本日期限」&lt;/button&gt;を選んで「通知文を作成」を押すと、担当者別に下書きができます。&#39;;
+ $(&#39;dates&#39;).innerHTML=dates.map((s,i)=&gt;{let n=local.filter(r=&gt;!i||keyDate(r)===i).length;
+  return `&lt;button id=&quot;date${i}&quot; class=&quot;tab&quot; data-filter=&quot;${i}&quot; aria-pressed=&quot;${filter===i}&quot;&gt;${s}&lt;span class=&quot;n ${i===1&amp;&amp;n&amp;&amp;view!==1?&#39;risk&#39;:&#39;&#39;}&quot;&gt;${n}&lt;/span&gt;&lt;/button&gt;`}).join(&#39;&#39;);
+ document.querySelectorAll(&#39;[data-sort]&#39;).forEach(el=&gt;{const a=sort===el.dataset.sort;el.querySelector(&#39;i&#39;).innerHTML=svg(a?dir&gt;0?&#39;up&#39;:&#39;down&#39;:&#39;sort&#39;);el.parentNode.setAttribute(&#39;aria-sort&#39;,a?dir&gt;0?&#39;ascending&#39;:&#39;descending&#39;:&#39;none&#39;)});
+ $(&#39;rows&#39;).innerHTML=visible.map(r=&gt;{
+  const id=r.id,p=r.owner,tag=phases[r.phase],verb=r.closed?&#39;未対応に戻す&#39;:&#39;完了にする&#39;;
+  return `&lt;tr data-row=&quot;${id}&quot; class=&quot;${selected.has(id)?&#39;sel&#39;:&#39;&#39;}&quot;&gt;
+  &lt;td class=&quot;check&quot;&gt;&lt;input type=&quot;checkbox&quot; data-check=&quot;${id}&quot; aria-label=&quot;${h(r.task)}を選択&quot; ${selected.has(id)?&#39;checked&#39;:&#39;&#39;}&gt;&lt;/td&gt;
+  &lt;td&gt;&lt;button class=&quot;task&quot; title=&quot;${h(r.task+&#39; ／ &#39;+r.customer)}&quot; data-edit=&quot;${id}&quot;&gt;&lt;b&gt;${h(r.task)}&lt;/b&gt;&lt;small&gt;${h(r.customer)}&lt;/small&gt;&lt;span class=&quot;mobileMeta&quot;&gt;${people[p]}&lt;i&gt;&lt;/i&gt;${tag}&lt;/span&gt;&lt;/button&gt;&lt;/td&gt;
+  &lt;td class=&quot;stagecol&quot;&gt;&lt;span class=&quot;stage&quot; data-s=&quot;${r.phase}&quot;&gt;${tag}&lt;/span&gt;&lt;/td&gt;&lt;td class=&quot;owncol&quot;&gt;${person(p)}&lt;/td&gt;
+  &lt;td class=&quot;money&quot;&gt;${money(r.amount)}&lt;/td&gt;&lt;td class=&quot;datecol&quot;&gt;${stamp(r)}&lt;/td&gt;
+  &lt;td class=&quot;end&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;tiny done ${r.closed?&#39;restore&#39;:&#39;&#39;}&quot; data-finish=&quot;${id}&quot; aria-label=&quot;${h(r.task)}を${verb}&quot; title=&quot;${verb}&quot;&gt;${svg(r.closed?&#39;reset&#39;:&#39;done&#39;)}&lt;/button&gt;&lt;/td&gt;
+ &lt;/tr&gt;`;
+ }).join(&#39;&#39;);
+ $(&#39;endText&#39;).textContent=[&#39;完了&#39;,&#39;戻す&#39;,&#39;変更&#39;][view];$(&#39;empty&#39;).hidden=visible.length!==0;
+ $(&#39;selectAll&#39;).checked=visible.length&gt;0&amp;&amp;selected.size===visible.length;
+ $(&#39;selectAll&#39;).disabled=!visible.length;$(&#39;selectAll&#39;).indeterminate=!!selected.size&amp;&amp;selected.size&lt;visible.length;
+ $(&#39;count&#39;).innerHTML=selected.size?`&lt;b&gt;${selected.size}件を選択&lt;/b&gt;&lt;button id=&quot;unselect&quot; class=&quot;link&quot;&gt;解除&lt;/button&gt;`:`&lt;span&gt;${visible.length}件を表示&lt;/span&gt;`;
+ const list=targets(),pending=list.filter(r=&gt;!r.closed),v=list.filter(r=&gt;r.amount!=null);
+ $(&#39;compose&#39;).disabled=!pending.length;
+ $(&#39;compose&#39;).title=pending.length?pending.length+&#39;件を担当者別にまとめます&#39;:&#39;未対応の案件を選んでください&#39;;
+ $(&#39;csv&#39;).disabled=!list.length;
+ $(&#39;summary&#39;).innerHTML=selected.size?
+  (pending.length?&#39;&lt;button class=&quot;link&quot; id=&quot;bulk&quot;&gt;まとめて完了&lt;/button&gt;&#39;:&#39;&lt;button class=&quot;link&quot; id=&quot;bulk&quot;&gt;未対応に戻す&lt;/button&gt;&#39;):
+  `&lt;span&gt;担当者 &lt;b&gt;${new Set(list.map(r=&gt;r.owner)).size}名&lt;/b&gt;&lt;/span&gt;&lt;span class=&quot;ttl&quot;&gt;見込金額合計　&lt;b&gt;${money(v.length?v.reduce((s,r)=&gt;s+r.amount,0):null)}&lt;/b&gt;&lt;/span&gt;`;
+ $(&#39;scroll&#39;).scrollTop=reset?0:vy;
+ if(restore&amp;&amp;prev!==$(&#39;find&#39;))document.querySelector((restore.includes(&#39;filter&#39;)?&#39;#dates &#39;:&#39;&#39;)+restore)?.focus({preventScroll:true});
+}
+function targets(){return selected.size?visible.filter(r=&gt;selected.has(r.id)):visible}
+function clearFilters(v=0){owner=-1;filter=0;view=v;sort=&#39;&#39;;dir=1;$(&#39;find&#39;).value=&#39;&#39;;render(true)}
+function menu(open){
+ $(&#39;app&#39;).dataset.open=open?&#39;true&#39;:&#39;false&#39;;$(&#39;main&#39;).inert=open;$(&#39;phoneMenu&#39;).setAttribute(&#39;aria-expanded&#39;,String(open));
+ if(open)$(&#39;closeNav&#39;).focus();else if($(&#39;side&#39;).contains(document.activeElement))$(&#39;phoneMenu&#39;).focus();
+}
+function notify(message,undoAction=null){
+ clearTimeout(timer);undo=undoAction;$(&#39;toast&#39;).textContent=message;
+ if(undo){const btn=document.createElement(&#39;button&#39;);btn.textContent=&#39;元に戻す&#39;;btn.onclick=()=&gt;{undo();undo=null;$(&#39;toast&#39;).hidden=true};$(&#39;toast&#39;).append(btn)}
+ $(&#39;toast&#39;).hidden=false;timer=setTimeout(()=&gt;{$(&#39;toast&#39;).hidden=true;undo=null},5200);
+}
+function change(rows,to){
+ const saved=rows.filter(r=&gt;r.closed!==to).map(r=&gt;r.id);
+ for(const r of items)if(saved.includes(r.id))r.closed=to;
+ selected.clear();render();
+ notify(saved.length+&#39;件を&#39;+(to?&#39;完了にしました&#39;:&#39;未対応に戻しました&#39;),()=&gt;{items.forEach(r=&gt;{if(saved.includes(r.id))r.closed=!to});render()})
+}
+function pop(id){returnFocus=document.activeElement;$(id).showModal();$(id).scrollTop=0}
+function edit(id){
+ editId=id;
+ const r=items.find(x=&gt;x.id===id)||{task:&#39;&#39;,customer:&#39;&#39;,owner:Math.max(0,owner),phase:0,amount:null,memo:&#39;&#39;,due:dateKey(filter===3?1:filter===1?-1:0)};
+ $(&#39;editTitle&#39;).textContent=id?&#39;案件を編集&#39;:&#39;案件を追加&#39;;
+ for(const k of [&#39;task&#39;,&#39;customer&#39;,&#39;phase&#39;,&#39;memo&#39;,&#39;due&#39;])$(k).value=r[k];
+ $(&#39;assignee&#39;).value=r.owner;$(&#39;amount&#39;).value=r.amount??&#39;&#39;;$(&#39;error&#39;).textContent=&#39;&#39;;
+ pop(&#39;editor&#39;);$(&#39;task&#39;).focus()
+}
+$(&#39;editForm&#39;).addEventListener(&#39;input&#39;,()=&gt;{$(&#39;error&#39;).textContent=&#39;&#39;});
+function invalid(id,msg){$(&#39;error&#39;).textContent=msg;$(id).focus()}
+$(&#39;editForm&#39;).onsubmit=e=&gt;{
+ e.preventDefault();
+ const read=id=&gt;$(id).value.trim(),task=read(&#39;task&#39;),customer=read(&#39;customer&#39;),memo=read(&#39;memo&#39;),due=read(&#39;due&#39;);
+ let amt=read(&#39;amount&#39;).normalize(&#39;NFKC&#39;).replace(/[,\s¥￥]/g,&#39;&#39;);
+ if(!task)return invalid(&#39;task&#39;,&#39;案件名を入力してください。&#39;);
+ if(!customer)return invalid(&#39;customer&#39;,&#39;取引先を入力してください。&#39;);
+ if(!$(&#39;due&#39;).checkValidity())return invalid(&#39;due&#39;,&#39;有効な対応期限を入力してください。&#39;);
+ if(read(&#39;amount&#39;)&amp;&amp;(!/^\d{1,12}$/.test(amt)))return invalid(&#39;amount&#39;,&#39;見込金額は12桁以内の整数で入力してください。&#39;);
+ const patch={task,customer,owner:+$(&#39;assignee&#39;).value,phase:+$(&#39;phase&#39;).value,memo,due,amount:amt?Number(amt):null};
+ let id=editId;
+ if(id)Object.assign(items.find(x=&gt;x.id===id),patch);else{id=++seq;items.unshift({id,...patch,closed:false})}
+ $(&#39;editor&#39;).close();render();if(!visible.some(r=&gt;r.id===id))clearFilters(editId?view:0);
+ const row=document.querySelector(&#39;[data-edit=&quot;&#39;+id+&#39;&quot;]&#39;);row?.scrollIntoView({block:&#39;nearest&#39;});row?.focus({preventScroll:true});
+ notify(editId?&#39;案件を更新しました&#39;:&#39;案件を追加しました&#39;)
+};
+function draftFor(p,rows){
+ const lines=rows.map(r=&gt;&#39;・&#39;+r.customer+&#39;　&#39;+r.task+&#39;（&#39;+fmt(r.due)+(r.due&lt;day?&#39; 期限超過&#39;:r.due===day?&#39; 本日&#39;:&#39;&#39;)+&#39;）&#39;);
+ return people[p].split(&#39; &#39;)[0]+&#39;さん、お疲れさまです。\n未対応の案件が&#39;+rows.length+&#39;件あります。ご確認をお願いします。\n\n&#39;+lines.join(&#39;\n&#39;)+&#39;\n\n対応後は案件一覧で完了にしてください。&#39;
+}
+const drafts=new Map();
+function compose(){
+ const chosen=targets().filter(r=&gt;!r.closed); if(!chosen.length)return;
+ groups=people.map((n,p)=&gt;{
+  const rows=chosen.filter(x=&gt;x.owner===p);
+  if(!rows.length)return;
+  const source=draftFor(p,rows),key=JSON.stringify([p,rows.map(r=&gt;r.id),source]);
+  return {p,key,rows,source,text:drafts.get(key)??source}
+ }).filter(Boolean);
+ $(&#39;groupCount&#39;).textContent=groups.length+&#39;名・&#39;+chosen.length+&#39;件&#39;;
+ $(&#39;recipients&#39;).innerHTML=&#39;&lt;div class=&quot;subtle&quot;&gt;担当者別の通知文&lt;/div&gt;&#39;+groups.map((g,j)=&gt;`&lt;button class=&quot;recipient&quot; id=&quot;to${j}&quot; data-to=&quot;${j}&quot;&gt;${avatar(g.p)}${people[g.p]}&lt;small&gt;${g.rows.length}件&lt;/small&gt;&lt;/button&gt;`).join(&#39;&#39;);
+ $(&#39;saveText&#39;).lastChild.textContent=groups.length===1?&#39;下書きを保存&#39;:&#39;全員分を保存&#39;;
+ selectPerson(0);pop(&#39;notice&#39;)
+}
+function selectPerson(j){
+ active=j;const g=groups[j];
+ document.querySelectorAll(&#39;[data-to]&#39;).forEach(el=&gt;el.setAttribute(&#39;aria-pressed&#39;,String(+el.dataset.to===j)));
+ $(&#39;recipientName&#39;).innerHTML=person(g.p);$(&#39;draft&#39;).value=g.text;$(&#39;copyState&#39;).textContent=&#39;&#39;;updateLength()
+}
+function updateLength(){
+ const g=groups[active];$(&#39;size&#39;).textContent=g.text.length+&#39;文字&#39;+(g.text!==g.source?&#39;　編集済み&#39;:&#39;&#39;);$(&#39;copyDraft&#39;).disabled=!g.text.trim();$(&#39;saveText&#39;).disabled=groups.some(g=&gt;!g.text.trim());
+ $(&#39;revert&#39;).disabled=g.text===g.source;
+}
+$(&#39;draft&#39;).oninput=()=&gt;{const g=groups[active];g.text=$(&#39;draft&#39;).value;drafts.set(g.key,g.text);$(&#39;copyState&#39;).textContent=&#39;&#39;;updateLength()};
+$(&#39;revert&#39;).onclick=()=&gt;{const g=groups[active];g.text=g.source;drafts.delete(g.key);selectPerson(active)};
+$(&#39;copyDraft&#39;).onclick=async()=&gt;{
+ const area=$(&#39;draft&#39;);let ok=false;
+ if(window.self===window.top&amp;&amp;navigator.clipboard)try{await navigator.clipboard.writeText(area.value);ok=true}catch{}
+ if(!ok){area.focus();area.select();try{ok=document.execCommand(&#39;copy&#39;)}catch{}}
+ $(&#39;copyState&#39;).textContent=ok?&#39;文面をコピーしました。&#39;:&#39;文面を選択しました。コピー操作で取得してください。&#39;
+};
+function saveAs(s,name,type=&#39;text/plain&#39;){
+ const a=document.createElement(&#39;a&#39;);a.download=name;a.href=URL.createObjectURL(new Blob([&#39;\ufeff&#39;+s],{type:type+&#39;;charset=utf-8&#39;}));
+ document.body.append(a);a.click();a.remove();setTimeout(()=&gt;URL.revokeObjectURL(a.href),5000)
+}
+$(&#39;saveText&#39;).onclick=()=&gt;{
+ saveAs(groups.map(g=&gt;&#39;【&#39;+people[g.p]+&#39;】\n&#39;+g.text).join(&#39;\n\n・　・　・\n\n&#39;),&#39;通知文_&#39;+day+&#39;.txt&#39;);
+ $(&#39;copyState&#39;).textContent=groups.length+&#39;名分の下書きを書き出しました。&#39;
+};
+$(&#39;csv&#39;).onclick=()=&gt;{
+ const list=targets(),arr=[[&#39;案件名&#39;,&#39;取引先&#39;,&#39;担当&#39;,&#39;フェーズ&#39;,&#39;見込金額（円）&#39;,&#39;期限&#39;,&#39;ステータス&#39;,&#39;対応メモ&#39;],...list.map(r=&gt;[r.task,r.customer,people[r.owner],phases[r.phase],r.amount??&#39;&#39;,r.due,r.closed?&#39;完了&#39;:&#39;未対応&#39;,r.memo])];
+ const cell=v=&gt;&#39;&quot;&#39;+String(v).replace(/^\s*[=+@-]/,s=&gt;&quot;&#39;&quot;+s).replaceAll(&#39;&quot;&#39;,&#39;&quot;&quot;&#39;)+&#39;&quot;&#39;;
+ saveAs(arr.map(a=&gt;a.map(cell).join(&#39;,&#39;)).join(&#39;\r\n&#39;),&#39;案件一覧_&#39;+day+&#39;.csv&#39;,&#39;text/csv&#39;);
+ notify(list.length+&#39;件をCSVに書き出しました&#39;)
+};
+function info(reset){
+ $(&#39;infoTitle&#39;).textContent=reset?&#39;サンプルを初期化しますか？&#39;:&#39;この画面で試せること&#39;;
+ $(&#39;infoBody&#39;).innerHTML=reset?&#39;追加した案件、編集内容、通知文の下書きを消して、最初のサンプルに戻します。保存済みのファイルは残ります。&#39;:
+ &#39;例えば、「本日期限」を選び「通知文を作成」を押すと、今日の案件を担当者別に確認できます。行の左端にチェックを付けると、選んだ案件だけが対象になります。&lt;br&gt;&lt;br&gt;案件名を押すと編集できます。右端のチェックを押すと「対応済み」に移動します。&lt;br&gt;&lt;br&gt;すべて架空のデータです。入力内容は再読み込みで消えるため、必要な一覧や下書きはファイルに保存してください。外部への自動送信はありません。&#39;;
+ $(&#39;resetOK&#39;).hidden=!reset;$(&#39;cancelInfo&#39;).textContent=reset?&#39;キャンセル&#39;:&#39;閉じる&#39;;pop(&#39;info&#39;)
+}
+$(&#39;resetOK&#39;).onclick=()=&gt;{$(&#39;info&#39;).close();items=data();seq=items.length;drafts.clear();clearFilters();notify(&#39;サンプルを初期化しました&#39;)};
+$(&#39;find&#39;).oninput=()=&gt;render(true);
+$(&#39;selectAll&#39;).onchange=e=&gt;{selected=new Set(e.target.checked?visible.map(r=&gt;r.id):[]);render()};
+$(&#39;rows&#39;).onchange=e=&gt;{if(!e.target.hasAttribute(&#39;data-check&#39;))return;const id=+e.target.dataset.check;if(e.target.checked)selected.add(id);else selected.delete(id);render()};
+$(&#39;compose&#39;).onclick=compose;$(&#39;add&#39;).onclick=()=&gt;edit(0);
+$(&#39;clearEmpty&#39;).onclick=()=&gt;clearFilters();$(&#39;resetData&#39;).onclick=()=&gt;{menu(false);info(true)};$(&#39;about&#39;).onclick=()=&gt;{menu(false);info(false)};
+$(&#39;phoneMenu&#39;).onclick=()=&gt;menu(true);$(&#39;scrim&#39;).onclick=$(&#39;closeNav&#39;).onclick=()=&gt;menu(false);
+document.addEventListener(&#39;click&#39;,e=&gt;{
+ const btn=e.target.closest(&#39;button&#39;),d=btn?.dataset||{};
+ if(&#39;close&#39; in d){btn.closest(&#39;dialog&#39;).close();return}
+ if(&#39;view&#39; in d){menu(false);clearFilters(+d.view);return}
+ if(&#39;owner&#39; in d){menu(false);owner=owner===+d.owner?-1:+d.owner;filter=0;$(&#39;find&#39;).value=&#39;&#39;;render(true);return}
+ if(&#39;filter&#39; in d){filter=+d.filter;render(true);return}
+ if(&#39;clear&#39; in d){clearFilters();return}
+ if(&#39;sort&#39; in d){dir=sort===d.sort?-dir:1;sort=d.sort;render();return}
+ if(&#39;to&#39; in d){selectPerson(+d.to);return}
+ if(&#39;finish&#39; in d){const r=items.find(x=&gt;x.id===+d.finish);change([r],!r.closed);return}
+ if(btn?.id===&#39;unselect&#39;){selected.clear();render();return}
+ if(btn?.id===&#39;bulk&#39;){const v=targets();change(v,v.some(x=&gt;!x.closed));return}
+ const row=e.target.closest(&#39;[data-row]&#39;);
+ if(row&amp;&amp;!e.target.closest(&#39;td.check&#39;))edit(+row.dataset.row);
+});
+document.addEventListener(&#39;keydown&#39;,e=&gt;{
+ if(e.isComposing||document.querySelector(&#39;dialog[open]&#39;))return;
+ if(e.key===&#39;Escape&#39;&amp;&amp;$(&#39;app&#39;).dataset.open===&#39;true&#39;){menu(false);return}
+ if(e.key===&#39;/&#39;&amp;&amp;!e.ctrlKey&amp;&amp;!e.metaKey&amp;&amp;document.activeElement!==$(&#39;find&#39;)){e.preventDefault();menu(false);$(&#39;find&#39;).focus()}
+});
+const wide=matchMedia(&#39;(min-width:961px)&#39;);wide.addEventListener(&#39;change&#39;,()=&gt;menu(false));
+for(const dialog of document.querySelectorAll(&#39;dialog&#39;))dialog.addEventListener(&#39;close&#39;,()=&gt;{if(returnFocus?.isConnected&amp;&amp;!document.querySelector(&#39;dialog[open]&#39;))returnFocus.focus({preventScroll:true})});
+$(&#39;phase&#39;).innerHTML=phases.map((n,i)=&gt;&#39;&lt;option value=&quot;&#39;+i+&#39;&quot;&gt;&#39;+n+&#39;&lt;/option&gt;&#39;).join(&#39;&#39;);
+$(&#39;assignee&#39;).innerHTML=people.map((n,i)=&gt;&#39;&lt;option value=&quot;&#39;+i+&#39;&quot;&gt;&#39;+n+&#39;&lt;/option&gt;&#39;).join(&#39;&#39;);
+render();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+ <dialog id="feedback" aria-labelledby="noteTitle">
+ <div class="actions"><h2 id="noteTitle"><label for="note">改善点を伝える</label></h2><button id="hide" aria-label="閉じる">×</button></div>
+ <p>変えたいところと、希望する動きを記入してください。</p>
+ <textarea id="note" autofocus maxlength="8000" rows="5" placeholder="例えば、今日が期限の案件を赤く表示してほしい。"></textarea>
+ <p>保存したファイルを作成者に渡すか、ダレデモマスターの「改善点を読み込む」から取り込みます。ここから自動送信はしません。</p>
+ <p id="msg" role="status"></p><div class="actions"><button id="copy">コピー</button><button id="dl">改善点を保存</button></div>
+ </dialog>
+ <script>
+ const byId=id=>document.getElementById(id), t=byId('note'), m=byId('msg'), dialog=byId('feedback');
+ byId('openNote').onclick=()=>{m.textContent='';dialog.showModal();t.focus()};
+ byId('hide').onclick=()=>dialog.close();dialog.onclose=()=>byId('openNote').focus();
+ const info=()=>{if(!t.value.trim()){m.textContent='改善点を記入してください。';t.focus();return ''}return '【試作品 v1】'+t.value.trim()};
+ t.oninput=()=>m.textContent='';
+ byId('copy').onclick=async()=>{const value=info();if(!value)return;
+ try{await navigator.clipboard.writeText(value);m.textContent='コピーしました'}catch(e){t.select();m.textContent='選択した内容をコピーしてください'}};
+ byId('dl').onclick=()=>{const value=info();if(!value)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([value],{type:'text/plain;charset=utf-8'}));a.download='ダレデモマスター_改善点.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);m.textContent='改善点のファイルを作成しました'};</script></body></html>

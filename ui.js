@@ -1,0 +1,1003 @@
+const button = (a, label, icon = '', cls = '', extra = '') =>
+  `<button type="button" class="btn ${cls}" data-action="${esc(a)}" ${extra}>${icon ? ic(icon, 17) : ''}${label}</button>`;
+const tool = (a, icon, label, cls = '') =>
+  button(a, '', icon, 'iconbtn ' + cls, `title="${esc(label)}" aria-label="${esc(label)}"`);
+const go = (a, l) => button(a, l + ic('arrow-right', 18), '', 'primary');
+const stepCap = (n) => `<div class="cap"><span>STEP ${two(n)}</span><b></b>${STEPS[n - 1]}</div>`;
+const dialog = $('#dialog');
+let inputCache = '',
+  smallPreview = false,
+  modalKind = '';
+// Stages 2–3 run on the hearing page (/hearing?p=<id>). It writes p.hearing and p.spec when done.
+const hasHearing = () => !!p.hearing?.spec;
+const buildable = () => hasHearing() && !p.builds.length;
+const homeView = () => !p.builds.length && !hasHearing();
+const hearingNewer = () =>
+  hasHearing() && p.builds.length > 0 && (p.hearing.updatedAt || 0) !== (p.builds.at(-1).basis || 0);
+const defaultView = () => (homeView() ? 'flow' : p.builds.length ? 'app' : 'doc');
+// Settings exist only for admins. Everyone sees their own account, compactly.
+function bar() {
+  $('#bar').innerHTML = `${logo()}
+ ${p.step > 1 ? ' <button data-action="rename" class="pj" title="案件名を変更">' + esc(p.title) + ic('pencil', 14) + '</button>' : ''}
+ <nav>${config.admin && keysMissing() ? button('keys', 'APIキー', 'key-round', 'primary keysEntry', 'aria-label="APIキー"') : ''}${config.admin ? button('inbox', '<span>AIチーム管理</span>', 'users', 'ghost deskOpen', 'aria-label="AIチーム管理"') + button('settings', '設定', 'settings-2', 'ghost linkEntry', 'aria-label="設定" title="設定"') : ''}${button('history', '<span>履歴</span>', 'history', 'ghost history', 'aria-label="履歴"')}${button('new', '<span>新規</span>', 'plus', 'outline new', 'aria-label="新規"')}<span class="me" title="${esc(config.email)}">${esc(config.email)}</span></nav>`;
+}
+function folios() {
+  return `<svg width="100" height="62" viewBox="0 0 110 72" aria-hidden="true" class="folios">
+ <g transform="rotate(-17 36 44)"><rect x="11" y="12" width="40" height="50" rx="5" fill="white" stroke="#adc1f3"/>
+ <path d="M18 25h25M18 32h19M18 39h17M18 46h17" stroke="#9eb7f5" stroke-width="2" stroke-linecap="round"/></g>
+ <g transform="rotate(16 78 44)"><rect x="59" y="11" width="40" height="50" rx="5" fill="white" stroke="#89cbb7"/>
+ <path d="M65 22h28v28H65zM65 30h28m-28 7h28m-28 7h28M75 30v20m9-20v20" fill="none" stroke="#71bba6"/><path d="M65 21h28v9H65z" fill="#42b298"/></g>
+ <path d="M38 6h25l12 12v38a5 5 0 0 1-5 5H38a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5" fill="#3765e6"/>
+ <path d="M63 6v9a3 3 0 0 0 3 3h9" fill="#b4ccff"/><path d="M42 25h16M42 32h23M42 39h23M42 46h14" stroke="white" stroke-linecap="round" stroke-width="2.3"/>
+ </svg>`;
+}
+// Stage 1 (and stages 2–3 until the hearing has produced its documents).
+function startPanel() {
+  return `<section id="left" class="intro"><div class="start">
+ ${stepCap(displayedStage())}
+ <h1><label for="brief">やりたいこと</label></h1>
+ <div class="goalInput"><textarea id="brief" maxlength="6000" placeholder="例　未対応の案件を担当者に知らせたい" rows="2">${esc(p.brief)}</textarea></div>
+ <div class="materials"><h2>資料</h2>
+ <div id="composer" class="dropbox">
+ <button class="dropMain" type="button" data-action="attach">${folios()}<span>ここにドロップ</span></button>
+ <div class="fileMethods">${button('attach', 'ファイル', 'paperclip', 'outline')}<div class="driveRow"><input id="driveUrl" type="url" inputmode="url" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="Google ドライブのURL" aria-label="Google ドライブのURL">${tool('driveAdd', 'arrow-right', '追加', 'outline')}</div></div>
+ </div>
+ <div id="attachments">${filesUI()}</div></div>
+ <div class="introGo"><div class="startMeta"><div class="persist" id="saved">${esc(nowStatus)}</div></div>${go('begin', 'ヒアリングへ')}</div>
+ <div class="suggest"><div class="hint">サンプル</div><div class="choices">${samples.map((s, i) => button('sample:' + i, esc(s.title), s.icon, 'sample' + (p.sample === i ? ' picked' : ''))).join('')}</div></div>
+ </div></section>`;
+}
+function filesUI() {
+  return p.files
+    .map(
+      (f, i) =>
+        `<span class="filechip"><button data-action="file:${i}">${ic('file-text', 14)}${esc(cut(String(f.name), 24))}</button>${tool('unfile:' + i, 'x', '資料を外す')}</span>`,
+    )
+    .join('');
+}
+function workflow() {
+  return `<div class="map" id="map"><div class="mapheader"><h2>開発フロー</h2><div class="stepscount"><strong>${two(displayedStage())}</strong> / 07</div></div>
+ <div class="draw">${stack(selected)}</div>
+ <div class="mapnote"><div class="detail"><div class="num">${two(selected)}</div><h3>${STEPS[selected - 1]}${selected === displayedStage() ? '<span class="current">現在</span>' : ''}</h3></div>
+ <div class="switch">${tool('prevstep', 'chevron-left', '前の工程')}${tool('nextstep', 'chevron-right', '次の工程')}</div></div></div>`;
+}
+// Revision request box of stage 4.
+function compose(hint) {
+  return `<div class="editor short"><textarea maxlength="10000" rows="2" id="chat" aria-label="修正内容" placeholder="${esc(hint)}">${esc(inputCache)}</textarea><div class="actions"><div class="tools"><span class="shortcut">⌘ / Ctrl + Enter</span></div>${tool('send', 'arrow-up', '送信', 'solid')}</div></div>`;
+}
+function renderMessages() {
+  const box = $('#log');
+  if (!box) return;
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 110 || !box.children.length;
+  box.innerHTML = p.messages
+    .filter((m) => m.stage === 4)
+    .map(
+      (m) =>
+        `<div class="msg ${m.role === 'user' ? 'user' : ''}">${m.role === 'user' ? '' : '<div class="by">' + mark() + 'ダレデモマスター</div>'}<div class="bubble">${esc(m.text)}</div></div>`,
+    )
+    .join('');
+  if (near) box.scrollTop = box.scrollHeight;
+}
+// Stage 4 before the first build: the hearing documents are ready.
+function buildStart() {
+  return `<div class="scroll section buildStart"><div class="seal">${ic('files', 25)}</div><h2>${esc(p.spec?.headline || p.title)}</h2>
+ ${targetChoice()}</div>
+ <div class="actions lower">${button('hearing', 'ヒアリング', 'arrow-left', 'text')}${go('build', '試作品をつくる')}</div>`;
+}
+function leftStage() {
+  const count = p.tasks.filter((t) => !t.done).length;
+  const out = () => {
+    if (buildable()) return buildStart();
+    switch (p.step) {
+      case 5:
+        if (stepMode()) return stepGuide();
+        return `<div class="scroll section"><h2>残りの作業</h2><p>未完了 ${count}件</p>
+ <div class="tasks">${p.tasks.map((t, i) => `<div class="task"><label><input type="checkbox" data-task="${i}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label><select aria-label="担当" data-owner="${i}">${['事業部', 'AIチーム', '情シス'].map((x) => '<option ' + (x === t.owner ? 'selected' : '') + '>' + x + '</option>').join('')}</select>${tool('delTask:' + i, 'x', '項目を削除')}</div>`).join('')}</div><div class="row"><input id="task" placeholder="新しい作業" aria-label="新しい作業" maxlength="300">${button('addTask', '追加', 'plus', 'outline')}</div>
+ <div class="row">${button('request', '情シスへの依頼文', 'mail', 'text')}</div><h3><label for="notes">打ち合わせの記録</label></h3><textarea class="field" id="notes" rows="4">${esc(p.notes)}</textarea></div>
+ <div class="actions lower">${button('checkBack', '試作に戻る', 'arrow-left', 'text')}${go('checks', '管理・安全対策へ')}</div>`;
+      case 6:
+        return `<div class="scroll section"><h2>納品前の確認</h2>
+ <div class="note adminrow"><span>最新版 v${p.builds.length}${p.builds.at(-1).model?.admin ? '　管理機能あり' : ''}</span>${p.builds.at(-1).model?.admin ? '' : button('admin', '管理画面を追加', 'plus', 'outline')}</div>
+ <div class="tasks">${p.checks.map((t, i) => `<div class="task"><label><input type="checkbox" data-check="${i}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label></div>`).join('')}</div>
+ <p>確認 ${p.checks.filter((t) => t.done).length} / ${p.checks.length}　・　未完了の作業 ${count}</p>
+ ${count ? button('review', '残作業', 'list-checks', 'outline') : ''}
+ <h3><label for="security">管理・安全対策の記録</label></h3><textarea class="field" id="security" rows="4">${esc(p.security || '')}</textarea></div><div class="actions lower">${button('review', '戻る', 'arrow-left', 'text')}${go('deliver', '次へ')}</div>`;
+      case 7:
+        return `<div class="scroll section"><div class="seal">${ic(p.delivered ? 'circle-check' : 'package-check', 26)}</div><h2>${p.delivered ? '納品を記録しました' : '引き渡しの準備ができました'}</h2>${p.delivered ? '<p>' + esc(new Date(p.delivered).toLocaleString('ja-JP')) + '</p>' : ''}
+ ${button('pack', '納品一式をダウンロード', 'download', 'primary')}<div class="exports">${exportRows()}${button('appDownload', '<span>試作アプリ<small>HTML</small></span>', 'panels-top-left', 'export') + button('log', '<span>会話ログ<small>CSV</small></span>', 'messages-square', 'export')}</div>${googleLinks()}</div>
+ <div class="actions lower">${button('checks', '確認に戻る', 'arrow-left', 'text')}${p.delivered ? go('new', '新しい案件へ') : go('complete', '納品を記録')}</div>`;
+      default:
+        return panelIntro();
+    }
+  };
+  return `<section id="left" class="working"><div class="stagehead">${stepCap(displayedStage())}<div class="meta"><span id="saved">${esc(nowStatus)}</span>${tool('more', 'ellipsis', '案件メニュー')}</div></div>${out()}</section>`;
+}
+function exportRows() {
+  return (
+    button('doc', '<span>要件定義書<small>Word</small></span>' + ic('download'), 'file-text', 'export') +
+    button('slides', '<span>図解スライド<small>HTML</small></span>' + ic('download'), 'presentation', 'export')
+  );
+}
+function safeURL(url) {
+  return /^https:\/\/(?:docs|drive)\.google\.com\//.test(url || '') ? esc(url) : '';
+}
+// Google outputs of the hearing (creator-only files in the project's Drive folder).
+function googleLinks() {
+  const h = p.hearing || {};
+  const list = [
+    ['docUrl', 'Googleドキュメントを開く'],
+    ['slidesUrl', 'Googleスライドを開く'],
+    ['sheetUrl', '会話ログを開く'],
+  ].filter(([k]) => safeURL(h[k]));
+  if (!list.length) return '';
+  return `<div class="googleLinks">${list.map(([k, t]) => `<a class="btn outline" target="_blank" rel="noopener noreferrer" href="${safeURL(h[k])}">${t}${ic('external-link', 14)}</a>`).join('')}</div>`;
+}
+function rightStage() {
+  if (homeView()) return workflow();
+  let tabs = [
+    ['doc', '文書'],
+    ['deck', 'スライド'],
+  ];
+  if (p.builds.length) tabs.unshift(['app', '試作品']);
+  if (!tabs.some(([k]) => k === view) && view !== 'flow') view = tabs[0][0];
+  const current = buildIndex < 0 ? p.builds.length - 1 : buildIndex;
+  const list = pages();
+  if (page >= list.length || page < 0) page = 0;
+  return `<div class="paneltop"><div class="tabs">${tabs.map(([a, t]) => button('tab:' + a, t, '', view === a ? 'chosen' : '')).join('')}</div>${button('tab:flow', '<span>工程</span> ' + two(displayedStage()) + '/07', 'layers', view === 'flow' ? 'text chosen' : 'text')}</div>${
+    view === 'flow'
+      ? workflow()
+      : view === 'doc'
+        ? `<div class="scroll docpreview">${googleLinks()}${docHTML()}</div>${button('doc', 'Wordで保存', 'download', 'dock text')}`
+        : view === 'deck'
+          ? `<div class="slidezone">${googleLinks()}${list.length ? `<div class="slidebox">${sheetHTML(list[page], page)}</div><div class="row central">${tool('prev', 'chevron-left', '前のページ')}${page + 1} / ${list.length}${tool('next', 'chevron-right', '次のページ')}</div><div class="thumbs">${list.map((l, i) => button('page:' + i, esc(l.title), '', page === i ? 'chosen' : '')).join('')}</div>` : ''}</div>${list.length ? button('slides', 'HTMLで保存', 'download', 'dock text') : ''}`
+          : `<div class="apptop"><select id="versions" aria-label="試作バージョン" ${stepMode() ? 'disabled' : ''}>${p.builds
+              .map(
+                (b, j) =>
+                  '<option value="' +
+                  j +
+                  '" ' +
+                  (current === j ? 'selected' : '') +
+                  '>v' +
+                  (j + 1) +
+                  '　' +
+                  esc(b.engine) +
+                  '</option>',
+              )
+              .reverse()
+              .join(
+                '',
+              )}</select><div class="row">${tool('device', smallPreview ? 'monitor' : 'smartphone', '表示幅を変更')}${tool('showApp', 'maximize-2', '大きく表示')}${tool('appDownload', 'download', 'HTMLを保存')}</div></div><div class="frame ${smallPreview ? 'mobileframe' : ''}">${previewFrame('試作画面')}</div><div class="buildnote">${ic('shield-check', 15)}${current === p.builds.length - 1 ? '外部サービス未接続' : '過去の版'}</div>`
+  }`;
+}
+function currentBuild() {
+  return buildIndex < 0 ? p.builds.at(-1) : p.builds[buildIndex];
+}
+// Prototype preview: preview.html (its own CSP blocks all network) in a frame sandboxed without
+// allow-same-origin. The page asks for the HTML once it is ready and gets the chosen version only.
+const previewFrame = (title) =>
+  `<iframe class="previewFrame" title="${esc(title)}" sandbox="allow-scripts allow-forms allow-modals allow-downloads" referrerpolicy="no-referrer"></iframe>`;
+const framed = new WeakMap();
+function previewSource(b) {
+  let code = b.html;
+  // The bundled local template may hand typed rows to the studio for CSV (see the listener below).
+  if (b.model) code = code.replace(/<head>/i, '<head><script>window.FORMA_LOCAL_FRAME=true;<\/script>');
+  return guarded(code);
+}
+function attachFrame(node) {
+  const b = currentBuild();
+  if (!node || !b) return;
+  framed.set(node, previewSource(b));
+  node.src = 'preview.html';
+}
+const ourFrame = (source) => $$('iframe.previewFrame').find((f) => f.contentWindow === source);
+window.addEventListener('message', (event) => {
+  if (event.origin !== 'null' || event.data?.__dm !== 'previewReady') return;
+  const f = ourFrame(event.source);
+  if (!f || !framed.has(f)) return;
+  const html = framed.get(f);
+  framed.delete(f);
+  event.source.postMessage({ __dm: 'preview', html }, '*');
+});
+// The frame may only request a CSV derived from typed rows. No URLs, filenames or HTML are accepted.
+let lastExport = 0;
+window.addEventListener('message', (event) => {
+  if (event.origin !== 'null' || event.data?.kind !== 'forma-table' || !currentBuild()?.model) return;
+  if (!ourFrame(event.source)) return;
+  if (Date.now() - lastExport < 650) return;
+  const rows = event.data.rows;
+  if (
+    !Array.isArray(rows) ||
+    !rows.length ||
+    rows.length > 10001 ||
+    rows.some(
+      (r) => !Array.isArray(r) || r.length > 120 || r.some((v) => typeof v !== 'string' || v.length > 5000),
+    )
+  )
+    return;
+  lastExport = Date.now();
+  const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+  download('\ufeff' + csv, nameFor('確認一覧.csv'), 'text/csv;charset=utf-8');
+  notify(rows.length - 1 + '件をCSVに書き出しました。');
+});
+function renderRight() {
+  let r = $('#right');
+  if (!r) return;
+  let top = $('.scroll', r)?.scrollTop || 0;
+  r.innerHTML = rightStage();
+  r.className = (view === 'flow' ? 'flow ' : '') + (homeView() ? 'base' : 'activepanel');
+  if (p.step === 4 && p.builds.length && ['app', 'deck', 'doc'].includes(view)) {
+    r.insertAdjacentHTML(
+      'beforeend',
+      '<div class="suggestEdit">' + button('suggestEdit', '改善点を伝える', 'pencil', 'text') + '</div>',
+    );
+  }
+  if (currentBuild() && $('#left .revisionTitle span'))
+    $('#left .revisionTitle span').textContent = 'v' + (activeVersion() + 1);
+  attachFrame($('iframe', r));
+  if ($('.scroll', r)) $('.scroll', r).scrollTop = top;
+}
+function switchPhone(key) {
+  phoneView = key;
+  $('#main').className = 'work mobile-' + key;
+  $$('.mobiletabs button').forEach((b) => {
+    const active = b.dataset.action === 'mobile:' + key;
+    b.classList.toggle('chosen', active);
+    b.setAttribute('aria-pressed', active);
+  });
+  if (key === 'chat') renderMessages();
+}
+function render() {
+  if (!config.authenticated) return lockedScreen();
+  bar();
+  const el = $('#main'),
+    home = homeView();
+  el.className = (home ? 'home' : 'work') + ' mobile-' + phoneView;
+  el.innerHTML =
+    (home
+      ? ''
+      : `<div class="mobiletabs">${button('mobile:chat', STEPS[displayedStage() - 1], '', phoneView === 'chat' ? 'chosen' : '')}${button('mobile:panel', p.builds.length ? '試作品・資料' : '資料', '', phoneView === 'panel' ? 'chosen' : '')}</div>`) +
+    (home ? startPanel() : leftStage()) +
+    '<aside id="right"></aside>';
+  renderRight();
+  renderMessages();
+  $('#bar').className = p.step > 1 ? 'compact' : '';
+  if (busy) drawBusy();
+}
+function pop(title, html, kind = '', wide = false) {
+  modalKind = kind;
+  dialog.className = wide ? 'wide' : '';
+  dialog.innerHTML = `<div class="modalhead"><h2>${esc(title)}</h2>${tool('close', 'x', '閉じる')}</div><div class="modalbody">${html}</div>`;
+  if (!dialog.open) dialog.showModal();
+}
+function close() {
+  clearTimeout(celebration);
+  if (dialog.open) dialog.close();
+  modalKind = '';
+}
+function drawBusy() {
+  $('#pending')?.remove();
+  $('#main').inert = !!busy;
+  $('#bar').inert = !!busy;
+  if (!busy) return;
+  let x = document.createElement('div');
+  x.id = 'pending';
+  x.setAttribute('role', 'status');
+  x.innerHTML = `<div class="pendingcard">${mark()}<b>${esc(busy)}</b><i></i></div>`;
+  document.body.append(x);
+}
+async function run(label, fn) {
+  if (busy) return;
+  busy = label;
+  drawBusy();
+  try {
+    await fn();
+  } finally {
+    busy = '';
+    drawBusy();
+  }
+}
+
+function backup() {
+  download(JSON.stringify(outgoing(p), null, 2), nameFor('プロジェクト.json'), 'application/json');
+}
+function stageLabel(x) {
+  const state = x.requestStatus || ticketOf(x.request).status || (x.receipt ? 'sent' : '');
+  if (state === 'sent') return '07 依頼済み';
+  if (state === 'pending') return '送信結果を確認中';
+  if (state === 'withdrawn' && x.step === 5) return '取り戻し済み';
+  if (x.delivered) return '納品済み';
+  const n = Number.isInteger(x.step) && x.step >= 1 && x.step <= 7 ? x.step : 1;
+  return two(n) + ' ' + STEPS[n - 1];
+}
+function recents(list) {
+  const when = (x) =>
+    new Date(x.updatedAt || x.updated || 0).toLocaleString('ja-JP', { dateStyle: 'short', timeStyle: 'short' });
+  return (
+    list
+      .map(
+        (x) =>
+          `<div class="rec"><button data-action="open:${esc(x.id)}"><b>${esc(x.title)}</b><small>${esc(when(x))}　／　${esc(stageLabel(x))}</small></button>${tool('delete:' + x.id, 'trash-2', '削除')}</div>`,
+      )
+      .join('') || '<p>案件はありません。</p>'
+  );
+}
+// Shown at once from the last known list, then refreshed.
+async function historyList() {
+  pop(
+    '履歴',
+    `<div class="actions"><input id="find" placeholder="案件を検索" aria-label="履歴を検索">${button('restore', '復元', 'upload', 'outline')}</div>
+ <div id="recents">${recents(projectList)}</div>${p.id ? button('backup', 'JSONで保存', 'download', 'text') : ''}`,
+    'history',
+  );
+  const box = $('#recents');
+  const list = await listProjects();
+  if (!box.isConnected) return;
+  box.innerHTML = recents(list);
+  const q = $('#find')?.value.toLowerCase() || '';
+  if (q) $$('.rec').forEach((r) => (r.hidden = !r.textContent.toLowerCase().includes(q)));
+}
+function request() {
+  let ts = p.tasks
+    .filter((t) => t.owner === '情シス' && !t.done)
+    .map((t) => '・' + t.text)
+    .join('\n');
+  p.requestText ||= `お疲れ様です。\n「${p.title}」の試作を進めています。\n${cut(p.brief, 200)}\n\n下記についてご確認いただけますでしょうか。\n${ts || '・利用するサービスの接続方法と権限の申請手順'}\n\n検証用の環境と、必要な手続きについても教えていただけますと幸いです。\nよろしくお願いいたします。`;
+  pop(
+    '情シスへの依頼文',
+    `<textarea id="letter" rows="12" maxlength="6000" aria-label="依頼文">${esc(p.requestText)}</textarea><div class="rightend">${button('copyLetter', 'コピー', 'copy', 'primary')}</div>`,
+  );
+  delaySave();
+}
+function selectSample(i) {
+  const s = samples[i];
+  p.title = s.title;
+  p.brief = s.brief;
+  p.sample = i;
+  p.files = p.files.filter((x) => !x.example);
+  p.files.push({
+    name: s.title + '_見本.csv',
+    sheets: [{ columns: s.cols, count: s.rows.length, name: s.title, sample: s.rows }],
+    text: '',
+    example: true,
+  });
+  render();
+  delaySave();
+}
+function automaticTitle() {
+  if (p.sample < 0 && p.step === 1 && !p.renamed)
+    p.title = cut(
+      p.brief.trim().split(/[。\n]/)[0] || p.files[0]?.name.replace(/\.[^.]+$/, '') || '新しいプロジェクト',
+      22,
+    );
+}
+function confirmBox(title, txt, action, label) {
+  pop(
+    title,
+    (txt ? '<p>' + esc(txt) + '</p>' : '') +
+      '<div class="rightend">' +
+      button('close', 'キャンセル', '', 'outline') +
+      button(action, esc(label), '', 'primary') +
+      '</div>',
+  );
+}
+function showFile(i) {
+  const f = p.files[i];
+  pop(
+    String(f.name),
+    `${f.limited ? '<p>抜粋</p>' : ''}${(f.sheets || []).map((t) => `<h3>${esc(t.name)}　${esc(t.count)}件</h3><div class="tablewrap"><table>${[t.columns, ...t.sample].map((cols) => '<tr>' + cols.map((x) => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('')}</table></div>`).join('')}${f.text ? '<pre>' + esc(f.text) + '</pre>' : ''}`,
+  );
+}
+// Stage 1 → 2: save the project, then continue on the hearing page.
+async function begin() {
+  if (uploading) throw Error('資料を読み込んでいます。');
+  if (!p.brief.trim() && !p.files.length) {
+    $('#brief')?.focus();
+    throw Error('やりたいことか資料を入れてください。');
+  }
+  automaticTitle();
+  if (!p.brief.trim()) p.brief = '「' + p.files[0].name + '」をもとに業務を改善したい。';
+  const before = p.step;
+  p.step = Math.max(p.step, 2);
+  try {
+    await save();
+  } catch (e) {
+    p.step = before;
+    throw e;
+  }
+  toHearing();
+}
+// Stage indicator 2/3, the menu and the build step all lead to the same hearing page.
+async function openHearing() {
+  if (uploading) throw Error('資料を読み込んでいます。');
+  if (p.step < 2) return begin();
+  await save();
+  toHearing();
+}
+function toHearing() {
+  if (!p.id) throw Error('案件を保存できません。');
+  location.assign('hearing/?p=' + encodeURIComponent(p.id));
+}
+function installResult(kind, out, extra = {}) {
+  if (['kit', 'rework'].includes(kind)) installBatch(out, extra);
+}
+async function openProject(id, wantBuild = false) {
+  if (dirty) await save();
+  const [data, request] = await Promise.all([readProject(id), call('team.status', { id })]);
+  if (!data) throw Error('案件が見つかりません。');
+  p = { ...newProject(), ...data, ai: true };
+  savedShape = shape(data);
+  ticket = ticketOf(request);
+  surveyForm = null;
+  inputCache = '';
+  nowStatus = '保存済み';
+  smallPreview = false;
+  close();
+  // The hearing page's "試作品をつくる" link: show the build step (rebuild offer when the hearing is newer).
+  if (wantBuild && p.step === 5 && hearingNewer() && !delivered()) p.step = 4;
+  advance(p.step, defaultView());
+  selected = displayedStage();
+  putLocal('last', p.id);
+  render();
+  // A build that was still running when the page closed: wait for it here.
+  let old = null;
+  try {
+    old = JSON.parse(getLocal('job.' + id) || 'null');
+  } catch {}
+  if (!old || !['kit', 'rework'].includes(old.kind) || old.rev !== p.rev || !old.job) putLocal('job.' + id, '');
+  else {
+    await run('確認しています', async () => {
+      try {
+        const r = await waitJob(old.job, old.rev);
+        installResult(old.kind, r, { request: p.pendingRequest || '', version: old.version });
+        delete p.pendingRequest;
+        await save();
+        render();
+      } catch (e) {
+        putLocal('job.' + id, '');
+        if (p.pendingRequest) {
+          inputCache = p.pendingRequest;
+          delete p.pendingRequest;
+          delaySave();
+          render();
+        }
+        throw e;
+      }
+    });
+  }
+}
+async function act(command) {
+  if (!command || busy) return;
+  let [a, key] = command.split(':'),
+    i = Number(key),
+    value = ($('#chat')?.value ?? inputCache).trim();
+  try {
+    if (a === 'send' && /(?:sk-|ya29\.|AIza)[\w.-]{18,}/.test(value))
+      throw Error('入力からキーらしき文字列を取り除いてください。');
+    if (uploading && ['begin', 'new', 'history', 'hearing'].includes(a)) throw Error('資料を読み込んでいます。');
+    if (deskCommands.includes(a)) return await deskAction(a, i);
+    if (studioCommands.includes(a)) return await studioActions(a, i);
+    if (delivered() && ['build', 'adminBuild', 'backMock', 'review'].includes(a))
+      throw Error('取り戻してから変更してください。');
+    switch (a) {
+      case 'suggestEdit':
+        switchPhone('chat');
+        $('#chat')?.focus();
+        return;
+      case 'close':
+        return close();
+      case 'more':
+        return pop(
+          '案件メニュー',
+          '<div class="menulist">' +
+            button('rename', '名前を変更', 'pencil') +
+            button('filelist', '資料', 'files') +
+            button('hearing', 'ヒアリング', 'messages-square') +
+            (safeURL(p.hearing?.sheetUrl)
+              ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${safeURL(p.hearing.sheetUrl)}">${ic('file-down', 17)}会話ログ</a>`
+              : button('log', '会話ログ', 'file-down')) +
+            (safeURL(p.folderUrl)
+              ? `<a class="btn" target="_blank" rel="noopener noreferrer" href="${safeURL(p.folderUrl)}">${ic('folder-open', 17)}フォルダを開く</a>`
+              : '') +
+            button('backup', 'バックアップ', 'download') +
+            '</div>',
+        );
+      case 'settings':
+        return settings();
+      case 'keys':
+        return settings('keys');
+      case 'login':
+        window.open(Bridge.loginUrl(), '_blank', 'noopener,noreferrer');
+        return;
+      case 'reload':
+        location.reload();
+        return;
+      case 'rename':
+        return pop(
+          '案件名',
+          '<input id="rename" maxlength="60" aria-label="案件名" value="' +
+            esc(p.title) +
+            '"><div class="rightend">' +
+            button('renameDone', '保存', 'check', 'primary') +
+            '</div>',
+        );
+      case 'renameDone':
+        p.title = $('#rename').value.trim() || p.title;
+        p.renamed = true;
+        close();
+        break;
+      case 'history':
+        if (dirty) await save();
+        return await historyList();
+      case 'open':
+        return await openProject(key);
+      case 'delete':
+        return confirmBox('この案件を削除しますか？', '元に戻せません。', 'remove:' + key, '削除');
+      case 'remove':
+        await removeProject(key);
+        notify('削除しました。');
+        if (p.id === key) {
+          clearTimeout(saveTimer);
+          dirty = false;
+          nowStatus = '';
+          p = newProject();
+          savedShape = '';
+          inputCache = '';
+          putLocal('last', '');
+          advance(1);
+          render();
+        }
+        return await historyList();
+      case 'new':
+        ticket = {};
+        surveyForm = null;
+        if (dirty) await save();
+        close();
+        p = newProject();
+        savedShape = '';
+        putLocal('last', '');
+        nowStatus = '';
+        inputCache = '';
+        advance(1);
+        render();
+        return;
+      case 'backup':
+        close();
+        return backup();
+      case 'restore':
+        $('#restore').click();
+        return;
+      case 'sample':
+        if ((p.brief.trim() || p.files.length) && p.sample < 0)
+          return confirmBox('サンプルを開きますか？', '入力中の案件は履歴に残ります。', 'newSample:' + i, '開く');
+        selectSample(i);
+        return;
+      case 'newSample':
+        ticket = {};
+        surveyForm = null;
+        await act('new');
+        selectSample(i);
+        return;
+      case 'filelist':
+        return pop('資料', filesUI() + (homeView() ? button('attach', '追加', 'paperclip', 'outline') : ''));
+      case 'file':
+        return showFile(i);
+      case 'unfile':
+        p.files.splice(i, 1);
+        automaticTitle();
+        if (modalKind || dialog.open) close();
+        break;
+      case 'attach':
+        $('#files').click();
+        return;
+      case 'driveAdd':
+        return await takeDrive();
+      case 'begin':
+        return await begin();
+      case 'hearing':
+        close();
+        return await openHearing();
+      case 'nextstep':
+      case 'prevstep':
+      case 'step':
+        if (a === 'step' && (i === 2 || i === 3)) return await openHearing();
+        selected = a === 'step' ? i : ((selected - 1 + (a === 'nextstep' ? 1 : 6)) % 7) + 1;
+        renderRight();
+        return;
+      case 'mobile':
+        switchPhone(key);
+        return;
+      case 'tab':
+        view = key;
+        selected = displayedStage();
+        renderRight();
+        return;
+      case 'send':
+        if (!$('#chat')) return;
+        if (!value) throw Error('内容を入力してください。');
+        return await createBatch(value);
+      case 'build':
+        return await createBatch();
+      case 'showApp':
+        pop(
+          '試作プレビュー',
+          previewFrame('拡大した試作画面'),
+          'app',
+          true,
+        );
+        attachFrame($('iframe', dialog));
+        return;
+      case 'device':
+        smallPreview = !smallPreview;
+        $('.frame').classList.toggle('mobileframe', smallPreview);
+        return;
+      case 'review':
+        advance(5, 'app');
+        break;
+      case 'checkBack':
+        p.checks.forEach((t) => (t.done = false));
+        p.delivered = false;
+        advance(4, 'app');
+        break;
+      case 'addTask':
+        if (!$('#task').value.trim()) throw Error('作業内容を入力してください。');
+        addTask($('#task').value);
+        break;
+      case 'delTask':
+        p.tasks.splice(i, 1);
+        break;
+      case 'request':
+        return request();
+      case 'copyLetter':
+        p.requestText = $('#letter').value;
+        await save();
+        try {
+          await navigator.clipboard.writeText(p.requestText);
+          close();
+          notify('コピーしました。');
+        } catch {
+          $('#letter').select();
+          notify('選択部分をコピーしてください。');
+        }
+        return;
+      case 'checks':
+        advance(6, 'app');
+        break;
+      case 'admin':
+        return confirmBox(
+          '管理画面を追加しますか？',
+          '新しい版を作り、確認チェックを外します。',
+          'adminBuild',
+          '新しい版を作る',
+        );
+      case 'adminBuild':
+        close();
+        return await createBatch(
+          '管理画面を追加。要件に合わせた件数集計と、対象を絞り込んで一括変更・取消できる操作を実装してください。権限の本番実装は残作業に明記してください。',
+        );
+      case 'deliver':
+        if (p.checks.some((t) => !t.done)) throw Error('未確認の項目があります。');
+        if (p.tasks.some((t) => !t.done)) throw Error('未完了の作業があります。');
+        advance(7, 'app');
+        break;
+      case 'complete':
+        return confirmBox('引き渡しは完了しましたか？', '', 'delivered', '記録する');
+      case 'delivered':
+        close();
+        p.delivered = Date.now();
+        break;
+      case 'prev':
+      case 'next':
+      case 'page':
+        page = a === 'page' ? i : (page + (a === 'prev' ? -1 : 1) + pages().length) % pages().length;
+        renderRight();
+        return;
+      case 'appDownload':
+        return download(
+          offlineNotes(currentBuild().html, '試作品', activeVersion() + 1),
+          nameFor('試作品.html'),
+          'text/html;charset=utf-8',
+        );
+      case 'slides':
+        return download(
+          offlineNotes(slideExport(), 'スライド', p.builds.length || 1),
+          nameFor('図解スライド.html'),
+          'text/html;charset=utf-8',
+        );
+      case 'log':
+        close();
+        return download(logCsv(), nameFor('会話ログ.csv'), 'text/csv;charset=utf-8');
+      case 'doc':
+      case 'pack':
+        close();
+        return await run('準備しています', async () => {
+          await save();
+          await exportFile(
+            a === 'pack' ? { kind: 'package', ...bundleFields() } : { kind: 'doc', id: p.id },
+            nameFor(a === 'pack' ? '納品一式.zip' : '要件定義書.docx'),
+          );
+        });
+      default:
+        return;
+    }
+    await save();
+    render();
+  } catch (e) {
+    if (dialog.open) {
+      let warning = $('.actionError', dialog);
+      if (!warning) {
+        warning = document.createElement('p');
+        warning.className = 'actionError';
+        warning.role = 'alert';
+        $('.modalbody', dialog).append(warning);
+      }
+      warning.textContent = e.message;
+      warning.scrollIntoView({ block: 'nearest' });
+    } else notify(e.message, true);
+  }
+}
+
+const maxFiles = () => Number(config.limits?.files) || 8;
+const maxBytes = () => Number(config.limits?.fileBytes) || 10485760;
+async function addMaterial(fn) {
+  if (!config.authenticated || !homeView() || busy || uploading) return false;
+  uploading = true;
+  status('読み込み中');
+  $('#composer')?.classList.add('loading');
+  let added = 0;
+  try {
+    if (!p.id) await save(true);
+    added = await fn();
+    automaticTitle();
+    if (added) {
+      await save(true);
+      notify('資料を追加しました。');
+    }
+  } catch (e) {
+    notify(e.message, true);
+    if (added) delaySave();
+    else status(p.id ? '保存済み' : '');
+  } finally {
+    uploading = false;
+    render();
+  }
+  return added > 0;
+}
+function takeFiles(files) {
+  close();
+  return addMaterial(async () => {
+    let n = 0;
+    for (const f of files) {
+      if (p.files.length >= maxFiles()) throw Error('登録は' + maxFiles() + '件までです。');
+      if (f.size > maxBytes()) throw Error('1ファイル' + Math.round(maxBytes() / 1048576) + ' MBまでです。');
+      const data = await fileTo64(f);
+      const r = await call('materials.upload', { id: p.id, name: f.name, mime: f.type || '', data });
+      p.files.push(r.file);
+      n++;
+    }
+    return n;
+  });
+}
+async function takeDrive() {
+  const box = $('#driveUrl');
+  const url = box?.value.trim() || '';
+  if (!/^https:\/\/(?:docs|drive)\.google\.com\//.test(url)) {
+    box?.focus();
+    throw Error('Google ドライブのURLを入れてください。');
+  }
+  if (p.files.length >= maxFiles()) throw Error('登録は' + maxFiles() + '件までです。');
+  const ok = await addMaterial(async () => {
+    const r = await call('materials.drive', { id: p.id, url });
+    p.files.push(r.file);
+    return 1;
+  });
+  if (!ok && $('#driveUrl')) $('#driveUrl').value = url;
+}
+document.addEventListener('click', (e) => {
+  let a = e.target.closest('[data-action],[data-step]');
+  if (a) {
+    act(a.dataset.action || 'step:' + a.dataset.step);
+    return;
+  }
+  if (e.target === dialog) {
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+  }
+});
+document.addEventListener('input', (e) => {
+  let f = e.target;
+  if (f.id === 'chat') inputCache = f.value;
+  if (f.id === 'brief') {
+    p.brief = f.value;
+    if (p.sample >= 0 && p.brief !== samples[p.sample].brief) {
+      p.sample = -1;
+      p.files = p.files.filter((x) => !x.example);
+      if ($('#attachments')) $('#attachments').innerHTML = filesUI();
+    }
+    automaticTitle();
+    delaySave();
+  }
+  if (['notes', 'security', 'letter'].includes(f.id)) {
+    p[f.id === 'letter' ? 'requestText' : f.id] = f.value;
+    delaySave();
+  }
+  if (f.id === 'find')
+    $$('.rec').forEach((r) => (r.hidden = !r.textContent.toLowerCase().includes(f.value.toLowerCase())));
+});
+// A backup made by any version of the app. Fields of the former chat hearing are kept but not used.
+function validBackup(d) {
+  return (
+    d &&
+    typeof d.title === 'string' &&
+    Number.isInteger(d.step) &&
+    d.step >= 1 &&
+    d.step <= 7 &&
+    ['files', 'builds', 'messages', 'tasks', 'checks'].every((k) => Array.isArray(d[k])) &&
+    d.checks.length === checkList.length &&
+    !d.builds.some((x) => typeof x?.html !== 'string' || typeof x?.engine !== 'string') &&
+    !(d.builds.length && (!d.spec || d.spec.sections?.length !== 17)) &&
+    !(d.step >= 4 && !d.builds.length)
+  );
+}
+document.addEventListener('change', async (e) => {
+  const f = e.target;
+  if (f.id === 'files') {
+    let files = Array.from(f.files);
+    f.value = '';
+    await takeFiles(files);
+  }
+  if (f.id === 'versions') {
+    buildIndex = stepMode() ? -1 : Number(f.value);
+    renderRight();
+  }
+  if (f.id === 'restore') {
+    try {
+      const file = f.files[0];
+      if (!file) return;
+      if (file.size > 4000000) throw Error();
+      const d = JSON.parse(await file.text());
+      if (!validBackup(d)) throw Error();
+      if (dirty) await save();
+      const prev = p;
+      try {
+        p = {
+          ...newProject(),
+          ...outgoing(d),
+          id: '',
+          rev: 0,
+          ai: true,
+          delivered: false,
+          sample: Number.isInteger(d.sample) && samples[d.sample] ? d.sample : -1,
+        };
+        delete p.pendingRequest;
+        delete p.updatedAt;
+        delete p.updated;
+        savedShape = '';
+        if (p.step >= 5 && (!plan() || p.approved !== p.builds.length || p.done.length !== plan().steps.length))
+          p.step = 4;
+        ticket = {};
+        surveyForm = null;
+        advance(p.step, defaultView());
+        inputCache = '';
+        await save(true);
+        render();
+        close();
+        notify('復元しました。');
+      } catch (e) {
+        p = prev;
+        render();
+        throw e;
+      }
+    } catch {
+      notify('バックアップのJSONを選んでください。', true);
+    } finally {
+      f.value = '';
+    }
+  }
+  if (f.dataset.task != null) {
+    p.tasks[+f.dataset.task].done = f.checked;
+    p.delivered = false;
+    delaySave();
+    rerenderLeft('task', f.dataset.task);
+  }
+  if (f.dataset.owner != null) {
+    p.tasks[+f.dataset.owner].owner = f.value;
+    delaySave();
+  }
+  if (f.dataset.check != null) {
+    p.checks[+f.dataset.check].done = f.checked;
+    p.delivered = false;
+    delaySave();
+    rerenderLeft('check', f.dataset.check);
+  }
+});
+function rerenderLeft(kind, num) {
+  let e = $('.scroll', $('#left')),
+    top = e?.scrollTop || 0;
+  $('#left').outerHTML = leftStage();
+  $('.scroll', $('#left')).scrollTop = top;
+  $('[data-' + kind + '="' + num + '"]')?.focus({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.isComposing || !config.authenticated) return;
+  let t = e.target;
+  if (e.key === 'Enter' && t.dataset.step) act('step:' + t.dataset.step);
+  if (e.key === 'Enter' && t.id === 'task') act('addTask');
+  if (e.key === 'Enter' && t.id === 'rename') act('renameDone');
+  if (e.key === 'Enter' && t.id === 'driveUrl') {
+    e.preventDefault();
+    act('driveAdd');
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !dialog.open) {
+    e.preventDefault();
+    if (homeView()) act('begin');
+    else if ($('#chat')) act('send');
+  }
+});
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  $('#composer')?.classList.add('hover');
+});
+document.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) $('#composer')?.classList.remove('hover');
+});
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  $('#composer')?.classList.remove('hover');
+  if (!dialog.open && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files);
+});
+window.addEventListener('beforeunload', (e) => {
+  if (dirty) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && dirty) save().catch(() => {});
+});
+// Start-up: connect the bridge (signed-in Google account), then one init call.
+const PROJECT_ID = /^p[A-Za-z0-9]{16,32}$/;
+async function boot() {
+  // Never run inside someone else's frame (the bridge answers only to this page's own origin anyway).
+  if (window.top !== window.self) return lockedScreen('framed');
+  lockedScreen('wait');
+  let r;
+  try {
+    await Bridge.connect();
+    r = await call('init');
+  } catch (e) {
+    return lockedScreen(
+      e.code === 'DENIED' ? 'denied' : e.code === 'NOURL' ? 'nourl' : e.code === 'ORIGIN' ? 'origin' : e.code === 'AUTH' ? 'denied' : 'login',
+      e.code === 'TIMEOUT' || e.code === 'DENIED' || e.code === 'NOURL' ? '' : e.message,
+    );
+  }
+  config = {
+    ...config,
+    ...(r.config || {}),
+    email: String(r.me?.email || ''),
+    admin: !!r.me?.admin,
+    authenticated: true,
+  };
+  // Request choices and statuses come from the server when it sends them (indices must match).
+  const words = (a) => Array.isArray(a) && a.length && a.every((x) => typeof x === 'string');
+  if (words(config.team?.options)) TEAM_OPTIONS.splice(0, TEAM_OPTIONS.length, ...config.team.options);
+  if (words(config.team?.statuses)) TEAM_STATUSES.splice(0, TEAM_STATUSES.length, ...config.team.statuses);
+  storePrefix = userPrefix(config.email);
+  remember(r.projects || []);
+  p = newProject();
+  savedShape = '';
+  render();
+  // ?p=<id> opens that project; &step=4 comes from the hearing page's "試作品をつくる".
+  const q = new URLSearchParams(location.search);
+  const asked = PROJECT_ID.test(q.get('p') || '') ? q.get('p') : '';
+  if (location.search) history.replaceState({}, '', location.pathname);
+  const last = getLocal('last');
+  const id = asked || (PROJECT_ID.test(last) && projectList.some((x) => x.id === last) ? last : '');
+  if (id)
+    try {
+      await openProject(id, !!asked && q.get('step') === '4');
+    } catch (e) {
+      if (e.code === 'NOTFOUND') putLocal('last', '');
+      else notify(e.message, true);
+    }
+}
+boot();

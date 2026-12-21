@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>試作品</title>
+<script>
+// Prototype frame. Opened by the studio in an iframe sandboxed without allow-same-origin, so it has
+// no access to the studio page or its server. The policy above blocks every network request; it stays
+// in force after document.open. The studio sends the prototype HTML once, by postMessage.
+(function () {
+  'use strict';
+  var shown = false;
+  window.addEventListener('message', function (ev) {
+    var d = ev.data;
+    if (shown || ev.source !== window.parent || !d || d.__dm !== 'preview' || typeof d.html !== 'string') return;
+    shown = true;
+    document.open();
+    document.write(d.html);
+    document.close();
+  });
+  window.parent.postMessage({ __dm: 'previewReady' }, '*');
+})();
+</script>
+</head><body></body></html>
