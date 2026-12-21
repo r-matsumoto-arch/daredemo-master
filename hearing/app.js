@@ -61,6 +61,8 @@
   async function initAuth() {
     if (!PID) { location.replace('../'); return false; }
     $('#back').href = '../?p=' + PID; $('#toProto').href = '../?p=' + PID + '&step=4';
+    // ヘッダーの工程（01・04〜07）は案件の画面のその工程へ
+    document.querySelectorAll('a[data-stage]').forEach(function (a) { a.href = '../?p=' + PID + '&stage=' + a.dataset.stage; });
     var me;
     try {
       me = await window.Bridge.connect();
@@ -82,13 +84,11 @@
       return false;
     }
   }
-  $('#btnRetry').onclick = function () { location.reload(); };
   $('#btnLogin').onclick = function () { var u = window.Bridge.loginUrl(); if (u) window.open(u, '_blank', 'noopener'); };
 
   // ---------------- 表示: ステータス ----------------
-  function setStatus(kind, text) {
-    var el = $('#status'); el.className = 'pill h ' + (kind || ''); el.textContent = text;
-  }
+  // 接続の状態は下の「待機中」などの文（setState）で伝える。ヘッダーに状態の表示は置かない
+  function setStatus() {}
   function setState(title, sub) { $('#stateText').innerHTML = '<b>' + Preview.esc(title) + '</b>' + Preview.esc(sub || ''); }
   function updateUsage() {
     var s = S.usageSec || (S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0);
@@ -109,9 +109,9 @@
     var peer = role === 'user' && b.who === 'peer';
     row.className = 'row ' + (peer ? 'peer' : role);
     row.innerHTML = role === 'ai'
-      ? '<div class="av">AI</div><div class="col"><div class="who">' + AI_NAME + '</div><div class="line"><div class="bubble typing"></div><span class="time"></span></div></div>'
+      ? '<div class="col"><div class="who">' + AI_NAME + '</div><div class="line"><div class="bubble typing"></div><span class="time"></span></div></div>'
       : peer
-        ? '<div class="av gray">参</div><div class="col"><div class="who">会議の参加者</div><div class="line"><div class="bubble typing"></div><span class="time"></span></div></div>'
+        ? '<div class="col"><div class="who">会議の参加者</div><div class="line"><div class="bubble typing"></div><span class="time"></span></div></div>'
         : '<div class="col">' + (S.mode === 'meet' ? '<div class="who me">あなた</div>' : '') + '<div class="line"><div class="bubble typing"></div><span class="time"></span></div></div>';
     b.el = row.querySelector('.bubble'); b.timeEl = row.querySelector('.time'); b.row = row;
     b.timeEl.textContent = hhmm(b.at);
@@ -122,7 +122,7 @@
     return b;
   }
   function paint(b) {
-    b.el.innerHTML = (b.typed ? '<span class="tag">入力</span>' : '') + Preview.esc(b.text.replace(/^\s+/, ''));
+    b.el.innerHTML = Preview.esc(b.text.replace(/^\s+/, ''));
     scrollDown();
   }
   // 相づち（「はい」「なるほど」など）の判定
@@ -822,15 +822,19 @@
     if (!listenOnly()) think('ユーザーがキーボードで次のように入力しました：「' + v + '」。これに声で自然に返答してください。');
     $('#txt').value = ''; $('#btnSend').disabled = true; persist();
   };
-  document.querySelectorAll('.mtabs button').forEach(function (b) {
+  // ヘッダーの「02 ヒアリング」「03 資料作成」: スマホでは会話と資料を切り替える（PCでは両方が並ぶ）
+  document.querySelectorAll('button[data-pane]').forEach(function (b) {
     b.onclick = function () { showPane(b.dataset.pane); };
   });
   function showPane(p) {
     $('#main').dataset.pane = p;
-    document.querySelectorAll('.mtabs button').forEach(function (x) { x.classList.toggle('on', x.dataset.pane === p); });
-    if (p === 'docs') $('#dot').hidden = true;
+    document.querySelectorAll('button[data-pane]').forEach(function (x) {
+      x.classList.toggle('on', x.dataset.pane === p);
+      if (x.dataset.pane === p) x.setAttribute('aria-current', 'step'); else x.removeAttribute('aria-current');
+    });
   }
-  function docsUpdated() { if ($('#main').dataset.pane === 'chat' && matchMedia('(max-width: 900px)').matches) $('#dot').hidden = false; }
+  function docsUpdated() {}
+  if (QS.get('pane') === 'docs') showPane('docs');
   document.querySelectorAll('.seg button').forEach(function (b) {
     b.onclick = function () {
       S.view = b.dataset.view;
@@ -1036,7 +1040,7 @@
         if (st.step === 'done') { jobDone(st); return; }
         if (st.step === 'error') throw new Error(st.error || '資料の作成でエラーが起きました');
         if (st.step === 'none') throw new Error('資料作成の記録が見つかりませんでした');
-        await sleep(st.step === 'start' || st.step === 'reason' ? 5000 : 3000);
+        await sleep(st.step === 'start' || st.step === 'reason' ? 5000 : 1500);
         try { st = await api('gen.step', { id: id, withSpec: !S.final }, { timeout: 420000 }); fails = 0; }
         catch (e) {
           // 画面とサーバーの通信が切れても、サーバー側の作成は続いている。少し待ってから様子を見直す
@@ -1130,9 +1134,15 @@
       var s = document.createElement('span'), i = document.createElement('i');
       s.textContent = a.label; i.style.setProperty('--v', v + '%'); s.appendChild(i); cov.appendChild(s);
     });
-    // 工程の表示（2 ヒアリング → 3 資料作成）
-    var making = S.gen.running || ['reason', 'build', 'finish', 'done'].indexOf(g.stage) >= 0;
-    $('#st2').className = making ? 'done' : 'on'; $('#st3').className = making ? 'on' : '';
+    // 工程の表示（02 ヒアリング → 03 資料作成 → 04 試作・修正）
+    var done = g.stage === 'done' && !S.gen.running;
+    var making = !done && (S.gen.running || ['reason', 'build', 'finish'].indexOf(g.stage) >= 0);
+    stageState($('#st2'), making || done ? 'done' : 'now');
+    stageState($('#st3'), done ? 'done' : making ? 'now' : 'todo');
+    stageState($('#st4'), done ? 'now' : 'todo');
+  }
+  function stageState(el, state) {
+    ['done', 'now', 'todo'].forEach(function (c) { el.classList.toggle(c, c === state); });
   }
 
   function renderAll(spec, isFinal) {

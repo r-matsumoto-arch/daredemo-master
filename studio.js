@@ -217,14 +217,12 @@ document.addEventListener('change', async (e) => {
       before = $('#guide').scrollTop;
     p.done[idx] = f.checked;
     const was = f.checked;
+    // The header follows the progress (05 → 06 when every step is checked); the screen stays.
+    if (stageView && stageView === displayedStage()) stageView = 0;
     $('#left').outerHTML = leftStage();
-    const n = displayedStage();
-    selected = n;
-    const stageButton = $('[data-action="tab:flow"]');
-    if (stageButton) stageButton.innerHTML = stageButton.innerHTML.replace(/\b0[5-7]\/07/, two(n) + '/07');
-    if (view === 'flow') renderRight();
+    bar();
     if ($('.mobiletabs [data-action="mobile:chat"]'))
-      $('.mobiletabs [data-action="mobile:chat"]').textContent = STEPS[n - 1];
+      $('.mobiletabs [data-action="mobile:chat"]').textContent = STEPS[viewedStage() - 1];
     const g = $('#guide');
     g.scrollTop = before;
     if (was)
@@ -237,8 +235,8 @@ document.addEventListener(
   (e) => {
     if (
       !config.authenticated &&
-      !e.target.closest('[data-action="close"],[data-action="login"],[data-action="reload"]') &&
-      e.target.closest('[data-step],[data-action]')
+      !e.target.closest('[data-action="close"],[data-action="login"]') &&
+      e.target.closest('[data-action]')
     )
       e.stopImmediatePropagation();
   },

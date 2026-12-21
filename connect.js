@@ -22,7 +22,7 @@ function settings(tab = '', message = '') {
     `<div class="linkTabs">${Object.entries(adminTabs)
       .map(
         ([id, title]) =>
-          `<button class="${id === tab ? 'currentLink' : ''}" data-link="tab:${id}" aria-pressed="${id === tab}">${esc(title)}${id === 'keys' && keysMissing() ? '<i></i>' : ''}</button>`,
+          `<button type="button" class="${id === tab ? 'currentLink' : ''}" data-link="tab:${id}" aria-pressed="${id === tab}">${esc(title)}</button>`,
       )
       .join('')}</div><section class="linkPanel">${tab === 'keys' ? keysPanel() : adminPanel()}</section>`,
     'settings',

@@ -1,0 +1,572 @@
+/* ダレデモマスター 共通の見た目（スタジオ index.html とヒアリング hearing/index.html）
+   色はデジタル庁のカラーパレット「Light Blue」だけを使う。影・グロー・半透明・グラデーションは使わない。
+   ボックスは「白か透明の背景＋実線か点線の枠」か「濃い色の背景＋白抜きの文字」のどちらか。 */
+@font-face {
+  font-family: Manrope;
+  src: url('manrope.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  /* テキスト */
+  --text: #000000;
+  --white: #ffffff;
+  --label: #626264;
+  --link: #0017c1;
+  /* 背景 */
+  --bg: #f8f8fb;
+  --highlight: #0055ad;
+  --control: #f1f1f4;
+  /* チャート */
+  --blue-1200: #00234b;
+  --blue-900: #0055ad;
+  --blue-600: #008bf2;
+  --blue-400: #57b8ff;
+  --blue-200: #c0e4ff;
+  --blue-50: #f0f9ff;
+  --yellow-800: #a58000;
+  --yellow-600: #d2a400;
+  --yellow-400: #ffc700;
+  --gray-800: #333333;
+  --gray-600: #666666;
+  --gray-400: #999999;
+  --gray-200: #cccccc;
+  /* セマンティック */
+  --red-600: #fe3939;
+  --red-200: #ffbbbb;
+  --red-50: #fdeeee;
+  --success: #197a4b;
+  --error: #ce0000;
+  /* 役割 */
+  --line: var(--gray-200);
+  --field-line: var(--gray-600);
+  --primary: var(--highlight);
+  --primary-hover: var(--blue-1200);
+  --focus: var(--blue-600);
+  /* 余白の段階 */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --r: 8px;
+  --t: 160ms ease;
+  --top-h: 60px;
+  color-scheme: light;
+  font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body,
+p,
+h1,
+h2,
+h3,
+h4,
+ul,
+ol,
+figure,
+pre,
+button,
+input,
+textarea,
+select {
+  margin: 0;
+}
+body {
+  background: var(--white);
+  min-height: 100dvh;
+  overflow-wrap: break-word;
+}
+/* 日本語は文節で改行する（対応ブラウザ）。見出しは行の長さをそろえ、本文は最後の行が1語だけにならないようにする */
+@supports (word-break: auto-phrase) {
+  body {
+    word-break: auto-phrase;
+  }
+}
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.5;
+  font-weight: 700;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+p,
+li,
+dd,
+label,
+small,
+figcaption {
+  text-wrap: pretty;
+}
+small {
+  font-size: 14px;
+  line-height: 1.7;
+}
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+img,
+svg {
+  flex: none;
+}
+a {
+  color: var(--link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: color var(--t), text-decoration-thickness var(--t);
+}
+a:hover {
+  color: var(--blue-1200);
+  text-decoration-thickness: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+::selection {
+  color: var(--white);
+  background: var(--primary);
+}
+::placeholder {
+  color: var(--gray-600);
+  opacity: 1;
+}
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: var(--s5) 0;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 入力 ---------- */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r);
+  background: var(--white);
+  line-height: 1.75;
+  transition: border-color var(--t);
+}
+input:not([type='checkbox']):not([type='radio']):hover,
+select:hover,
+textarea:hover {
+  border-color: var(--text);
+}
+input:not([type='checkbox']):not([type='radio']):focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+  border-color: var(--primary);
+}
+input:disabled,
+select:disabled,
+textarea:disabled {
+  border-color: var(--line);
+  color: var(--gray-600);
+  cursor: not-allowed;
+}
+textarea {
+  resize: vertical;
+  display: block;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* ---------- ボタン ----------
+   btn: 文字だけ（ホバーで下線）／ outline: 白地＋枠 ／ primary: 濃い青に白抜き */
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+  text-underline-offset: 0.25em;
+  transition: color var(--t), background-color var(--t), border-color var(--t), text-decoration-color var(--t);
+}
+.btn:hover {
+  color: var(--primary);
+  text-decoration-line: underline;
+}
+.btn svg {
+  flex: none;
+}
+.btn.outline {
+  border-color: var(--field-line);
+  background: var(--white);
+}
+.btn.outline:hover {
+  border-color: var(--primary);
+  text-decoration-line: none;
+}
+.btn.primary {
+  min-height: 48px;
+  padding: 0 var(--s5);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--white);
+}
+.btn.primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: var(--white);
+  text-decoration-line: none;
+}
+.btn.primary svg:last-child:not(:first-child) {
+  transition: transform var(--t);
+}
+.btn.primary:hover svg:last-child:not(:first-child) {
+  transform: translateX(3px);
+}
+.btn.danger {
+  border-color: var(--error);
+  background: var(--white);
+  color: var(--error);
+}
+.btn.danger:hover {
+  background: var(--error);
+  color: var(--white);
+  text-decoration-line: none;
+}
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  color: var(--gray-600);
+  border-color: var(--line);
+  background: var(--white);
+  text-decoration-line: none;
+  cursor: not-allowed;
+}
+.btn.primary:disabled {
+  color: var(--white);
+  background: var(--gray-400);
+  border-color: var(--gray-400);
+}
+.iconbtn {
+  width: 44px;
+  padding: 0;
+}
+.iconbtn:hover {
+  border-color: var(--line);
+}
+
+/* ---------- ヘッダー（2段: ブランド・案件名・メニュー ／ 7つの工程） ---------- */
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex: none;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+.barrow {
+  height: var(--top-h);
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: 0 var(--s5);
+  min-width: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+  color: var(--text);
+  text-decoration: none;
+}
+a.brand:hover {
+  color: var(--text);
+}
+a.brand:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.brand .mark {
+  width: 30px;
+  height: 30px;
+}
+.brand b {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.brand em {
+  font-style: normal;
+  color: var(--primary);
+}
+.pj {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  max-width: 34vw;
+  padding: 0 0 0 var(--s4);
+  border-left: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  text-underline-offset: 0.25em;
+}
+.pj > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.pj:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.barnav {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-left: auto;
+  flex: none;
+}
+.me {
+  max-width: 220px;
+  margin-left: var(--s2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--label);
+}
+.stepnav {
+  padding: 0 var(--s5);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.stepnav ol {
+  display: flex;
+  align-items: stretch;
+  min-width: max-content;
+}
+.stepnav li {
+  display: flex;
+  align-items: center;
+}
+.stepnav li + li::before {
+  content: '';
+  width: var(--s4);
+  height: 1px;
+  margin: 0 var(--s1);
+  background: var(--gray-400);
+}
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 48px;
+  padding: 0 var(--s2);
+  border-bottom: 3px solid transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color var(--t), border-color var(--t);
+}
+.stage .no {
+  font-family: Manrope, sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.stage .ck {
+  display: none;
+  width: 18px;
+  height: 18px;
+}
+.stage.done .no {
+  display: none;
+}
+.stage.done .ck {
+  display: block;
+}
+.stage.todo {
+  color: var(--label);
+}
+.stage:hover {
+  color: var(--primary);
+  border-bottom-color: var(--blue-400);
+}
+.stage.on {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+/* サーバー接続用の見えない枠（bridge.js） */
+.bridgeFrame {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  border: 0;
+}
+
+/* ---------- 通知 ---------- */
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r);
+  background: var(--blue-1200);
+  color: var(--white);
+  font-size: 15px;
+  line-height: 1.7;
+  text-align: left;
+}
+.toast.error {
+  background: var(--error);
+}
+
+@media (max-width: 900px) {
+  :root {
+    --top-h: 56px;
+  }
+  .barrow {
+    padding: 0 var(--s4);
+    gap: var(--s3);
+  }
+  .stepnav {
+    padding: 0 var(--s4);
+  }
+  .me {
+    display: none;
+  }
+}
+/* スマホ: 工程は番号だけ並べ、開いている工程だけ名前も出す */
+@media (max-width: 720px) {
+  .brand b {
+    font-size: 17px;
+  }
+  .brand .mark {
+    width: 26px;
+    height: 26px;
+  }
+  .pj {
+    display: none;
+  }
+  .stepnav ol {
+    min-width: 0;
+    justify-content: space-between;
+  }
+  .stepnav li {
+    flex: none;
+  }
+  .stepnav li + li::before {
+    width: var(--s2);
+    margin: 0 2px;
+  }
+  .stage {
+    padding: 0 var(--s1);
+    gap: var(--s1);
+    font-size: 14px;
+    height: 44px;
+  }
+  .stage .nm {
+    display: none;
+  }
+  .stage.on .nm {
+    display: inline;
+  }
+}
+/* 狭いスマホ: ヘッダーのメニューはアイコンだけ（名前は aria-label）にして1行に収める */
+@media (max-width: 520px) {
+  .barrow {
+    padding: 0 var(--s3);
+    gap: var(--s2);
+  }
+  .brand b {
+    font-size: 15px;
+  }
+  .barnav {
+    gap: 0;
+  }
+  .barnav .btn {
+    width: 40px;
+    padding: 0;
+  }
+  .stepnav {
+    padding: 0 var(--s2);
+  }
+}
+@media (max-width: 350px) {
+  .brand b {
+    display: none;
+  }
+}
+/* メニューが5つ並ぶとき（管理者でAPIキーが未登録）は、ブランドを印だけにする */
+@media (max-width: 440px) {
+  .barrow:has(.barnav .btn:nth-of-type(5)) .brand b {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

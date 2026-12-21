@@ -29,41 +29,6 @@ const CHAPTERS = [
   '次のアクション',
   '実装担当者・AIへの引き継ぎ',
 ];
-const samples = [
-  {
-    title: '未対応案件の通知',
-    icon: 'bell',
-    brief: '営業の案件表から未対応の案件を抽出し、担当者ごとにLINE WORKSの通知文をまとめたい。',
-    cols: typeof SALES_EXAMPLE_ROWS!=='undefined' ? ['案件名','取引先','担当','フェーズ','見込金額（円）','期限','ステータス','対応メモ'] : ['案件名', '担当', '期限', 'ステータス'],
-    rows: typeof SALES_EXAMPLE_ROWS!=='undefined' ? SALES_EXAMPLE_ROWS : [
-      ['見積の確認', '営業A', '月曜', '未対応'],
-      ['サンプルの発送', '営業B', '水曜', '完了'],
-      ['商談後の連絡', '営業A', '金曜', '未対応'],
-    ],
-  },
-  {
-    title: '経費申請のチェック',
-    icon: 'clipboard-check',
-    brief: '経費申請を一覧で確認して、領収書がない申請と差し戻しが必要なものを見つけたい。',
-    cols: ['申請内容', '申請者', '金額', '領収書', 'ステータス'],
-    rows: [
-      ['交通費', '申請者A', '1,280', 'なし', '未対応'],
-      ['備品購入', '申請者B', '3,420', 'あり', '完了'],
-      ['出張費', '申請者C', '15,000', 'なし', '未対応'],
-    ],
-  },
-  {
-    title: '商談記録の整理',
-    icon: 'messages-square',
-    brief: '商談メモから次のアクションを整理して、担当者や対応期限を一覧で確認したい。',
-    cols: ['顧客', 'アクション', '担当', '期限', 'ステータス'],
-    rows: [
-      ['企業A', '仕様書の送付', '担当者A', '水曜', '未対応'],
-      ['企業B', '次回日程の調整', '担当者B', '今週', '未対応'],
-      ['企業C', '見積を回答', '担当者A', '本日', '完了'],
-    ],
-  },
-];
 const checkList = [
   '利用者・管理者の範囲と権限を確認した',
   'APIキーや個人情報が試作品に含まれていない',
@@ -96,7 +61,6 @@ const newProject = () => ({
   brief: '',
   files: [],
   messages: [],
-  sample: -1,
   builds: [],
   spec: null,
   tasks: [],
@@ -108,7 +72,6 @@ const newProject = () => ({
 });
 let p = newProject(),
   view = 'flow',
-  selected = 1,
   page = 0,
   busy = '',
   phoneView = 'chat',
@@ -119,7 +82,11 @@ let p = newProject(),
   nowStatus = '',
   uploading = false,
   projectList = [],
-  savedShape = '';
+  savedShape = '',
+  // The stage whose screen is shown when the user picks one in the header (0: the project's own stage).
+  stageView = 0,
+  // Page images of the hearing's Google slides (slides.thumbs), for the スライド tab. key: project + slides URL.
+  deck = { key: '', state: '', thumbs: [] };
 // The browser keeps only small screen state (last project id, running job id), per account.
 // Project content is never written to the device (shared PCs).
 let storePrefix = 'dm:';
@@ -392,7 +359,7 @@ function assignTasks(list) {
 }
 function advance(n, tab = 'flow') {
   p.step = n;
-  selected = n;
+  stageView = 0;
   view = tab;
   phoneView = 'chat';
   page = 0;
@@ -439,333 +406,6 @@ function csvCell(s) {
     '"'
   );
 }
-// Inert data only is injected in the local example. No external services.
-function trialApp(model) {
-  const { columns, rows, title, accent, notify, limit } = model,
-    root = document.querySelector('#trial');
-  const $ = (q) => root.querySelector(q),
-    el = (t, txt) => {
-      let v = document.createElement(t);
-      v.textContent = txt;
-      return v;
-    };
-  const idx = columns.findIndex((c) => /対応状況|ステータス|状態/.test(c));
-  const person = columns.findIndex((c) => /担当|申請者/.test(c));
-  root.style.setProperty('--accent', accent);
-  $('h1').textContent = title;
-  let selected = -1,
-    match = [],
-    filter = model.initial || 'all';
-  if (idx < 0) $('select').hidden = true;
-  $('select').value = filter;
-  function list() {
-    const q = $('#q').value.trim().toLowerCase();
-    match = rows
-      .map((r, i) => ({ r, i }))
-      .filter(
-        ({ r }) =>
-          (filter === 'all' || (filter === 'done') === /^(完了|対応済|済|承認)$/.test(r[idx])) &&
-          r.join(' ').toLowerCase().includes(q),
-      );
-    $('tbody').replaceChildren();
-    $('thead').replaceChildren();
-    let tr = el('tr', '');
-    for (let c of [...columns, '操作']) tr.append(el('th', c));
-    $('thead').append(tr);
-    for (let { r, i } of match) {
-      tr = el('tr', '');
-      r.forEach((t, j) => {
-        let td = el('td', '');
-        td.dataset.label = columns[j];
-        if (j === idx) {
-          const b = el('button', t || '未対応');
-          b.className = /^(完了|対応済|済|承認)$/.test(t) ? 'done' : 'pending';
-          b.onclick = () => {
-            r[j] = b.className === 'done' ? '未対応' : '完了';
-            list();
-          };
-          td.append(b);
-        } else td.textContent = t;
-        tr.append(td);
-      });
-      let b = el('button', '編集');
-      b.onclick = () => edit(i);
-      let td = el('td', '');
-      td.dataset.label = '操作';
-      td.append(b);
-      tr.append(td);
-      $('tbody').append(tr);
-    }
-    if (model.admin) {
-      const pending = rows.filter((r) => !/^(完了|対応済|済|承認)$/.test(r[idx]));
-      $('#stats').textContent =
-        '全 ' +
-        rows.length +
-        ' 件　／　未対応 ' +
-        pending.length +
-        ' 件' +
-        (person < 0 ? '' : '　／　担当未定 ' + pending.filter((r) => !r[person]).length + ' 件');
-      $('#bulk').hidden = person < 0;
-      $('#update').textContent = '表示中の ' + match.length + ' 件を変更';
-      $('#update').disabled = !match.length;
-      $('#result').textContent = '';
-    }
-    $('#count').textContent = match.length + ' 件 / 全' + rows.length + '件';
-    $('#none').hidden = match.length > 0;
-    $('#letter').hidden = true;
-  }
-  function edit(i) {
-    selected = i;
-    $('#fields').replaceChildren();
-    columns.forEach((c, j) => {
-      let l = el('label', c),
-        f = el('input', '');
-      f.maxLength = 250;
-      f.value = rows[i]?.[j] ?? (j === idx ? '未対応' : '');
-      f.required = j === 0;
-      l.append(f);
-      $('#fields').append(l);
-    });
-    $('#delete').hidden = i < 0;
-    $('#editor').showModal();
-  }
-  $('#form').onsubmit = (e) => e.preventDefault();
-  $('#form').onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') {
-      e.preventDefault();
-      $('#commit').click();
-    }
-  };
-  $('#commit').onclick = () => {
-    if (!$('#form').reportValidity()) return;
-    let x = [...$('#fields').querySelectorAll('input')].map((f) => f.value.trim());
-    if (!x[0]) return;
-    if (selected < 0) rows.unshift(x);
-    else rows[selected] = x;
-    $('#editor').close();
-    $('#q').value = '';
-    $('select').value = filter = 'all';
-    list();
-  };
-  $('#delete').onclick = () => {
-    rows.splice(selected, 1);
-    $('#editor').close();
-    list();
-  };
-  $('#cancel').onclick = () => $('#editor').close();
-  $('#q').oninput = list;
-  $('select').onchange = (e) => {
-    filter = e.target.value;
-    list();
-  };
-  $('#new').onclick = () => edit(-1);
-  if (model.admin) {
-    $('#admin').hidden = false;
-    $('#bulk').onsubmit = (e) => e.preventDefault();
-    $('#assign').onkeydown = (e) => {
-      if (e.key === 'Enter' && !e.isComposing) {
-        e.preventDefault();
-        $('#update').click();
-      }
-    };
-    $('#update').onclick = () => {
-      if (!$('#bulk').reportValidity()) return;
-      const name = $('#assign').value.trim();
-      if (!name || person < 0 || !match.length) return;
-      const targets = match.map(({ r }) => [r, r[person]]);
-      for (const [r] of targets) r[person] = name;
-      list();
-      $('#result').textContent = targets.length + '件を変更しました。';
-      $('#undo').hidden = false;
-      $('#undo').onclick = () => {
-        for (const [r, v] of targets) if (rows.includes(r) && r[person] === name) r[person] = v;
-        $('#undo').hidden = true;
-        list();
-        $('#result').textContent = '直前の一括変更を取り消しました。';
-      };
-    };
-  }
-  $('#notify').hidden = !notify;
-  $('#notify').onclick = () => {
-    const groups = new Map();
-    for (let { r } of match) {
-      if (/^(完了|対応済|済|承認)$/.test(r[idx])) continue;
-      let owner = r[person] || '担当未定';
-      if (!groups.has(owner)) groups.set(owner, []);
-      groups.get(owner).push('・' + r.filter((x, i) => i !== idx && i !== person && x).join(' ／ '));
-    }
-    $('textarea').value =
-      [...groups].map(([k, v]) => k + 'さん\n以下のご確認をお願いします。\n' + v.join('\n')).join('\n\n') ||
-      '未対応の項目はありません。';
-    $('#letter').hidden = false;
-    $('textarea').select();
-  };
-  $('#csv').onclick = () => {
-    const quote = (v) =>
-      '"' +
-      String(v)
-        .replace(/^(\s*[+\-=@])/, "'$1")
-        .replaceAll('"', '""') +
-      '"';
-    // A listener is enabled only inside the studio's own srcdoc preview.
-    if (window.FORMA_LOCAL_FRAME === true && window.parent !== window) {
-      window.parent.postMessage({ kind: 'forma-table', rows: [columns, ...match.map((x) => x.r)] }, '*');
-      return;
-    }
-    const csv = [columns, ...match.map((x) => x.r)].map((r) => r.map(quote).join(',')).join('\r\n');
-    const a = el('a', '');
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
-    a.download = '確認一覧.csv';
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  };
-  list();
-}
-function localBuild(req = '') {
-  const previous = p.builds.at(-1),
-    demo = samples[p.sample],
-    hasLW =
-      ['works', 'both'].includes(p.target) ||
-      /通知|配信|LINE\s*WORKS|メール|差し戻し/i.test([p.brief, p.spec?.headline, p.spec?.sections?.[7]].join(' '));
-  let fields = columns().slice(0, demo && p.sample === 0 && p.files.length === 1 && p.files[0].example ? 8 : 6);
-  if (!fields.length) {
-    let words = (p.spec?.sections?.[9] || '').split(/[。、,・／｜\s]/).filter((x) => x.length >= 2 && x.length <= 9);
-    if (words.length >= 2) fields = words.slice(0, 5);
-  }
-  if (fields.length < 2) fields = demo?.cols || ['項目', '担当', '期限', 'ステータス'];
-  if (!fields.some((c) => /ステータス|状態|対応状況/.test(c))) fields = [...fields, 'ステータス'];
-  if (req && previous && !previous.model)
-    throw Error('AIが作った版の修正にはClaudeが必要です。');
-  let model =
-    req && previous?.model
-      ? structuredClone(previous.model)
-      : {
-          title: p.title,
-          columns: fields,
-          rows:
-            demo?.rows && demo.cols.join() == fields.join()
-              ? structuredClone(demo.rows)
-              : [1, 2, 3].map((j) =>
-                  fields.map((c, i) =>
-                    /ステータス|状態|対応状況/.test(c)
-                      ? j === 2
-                        ? '完了'
-                        : '未対応'
-                      : /期限|日付/.test(c)
-                        ? '今週'
-                        : /担当/.test(c)
-                          ? '担当' + j
-                          : /額/.test(c)
-                            ? '1,000'
-                            : i === 0
-                              ? cut(p.title, 9) + ' ' + j
-                              : cut(c, 8) + ' ' + j,
-                  ),
-                ),
-          accent: '#204ce5',
-          notify: hasLW,
-          initial: hasLW ? 'pending' : 'all',
-        };
-  let edits = [];
-  if (req) {
-    if (/管理画面|管理機能/.test(req)) {
-      model.admin = true;
-      edits.push(
-        model.columns.some((c) => /担当|申請者/.test(c))
-          ? '管理画面を追加。件数確認と一括変更・取り消しができます。'
-          : '管理画面に全件数・未対応件数を追加。',
-      );
-    }
-    let color = [
-      ['青', '#244fee'],
-      ['赤', '#bc4335'],
-      ['黒', '#232629'],
-      ['緑', '#007c64'],
-      ['紫', '#7542ad'],
-      ['オレンジ', '#bc511c'],
-      ['ピンク', '#ba3976'],
-      ['紺', '#173768'],
-    ].find(([n]) => req.includes(n));
-    if (color) {
-      model.accent = color[1];
-      edits.push(color[0] + 'をアクセント色に変更');
-    }
-    if (/未対応だけ|未対応のみ|未対応を先/.test(req)) {
-      model.initial = 'pending';
-      edits.push('初期表示を未対応に変更');
-    }
-    if (/全件|すべて表示/.test(req)) {
-      model.initial = 'all';
-      edits.push('初期表示を全件に変更');
-    }
-    if (/通知|文面/.test(req)) {
-      model.notify = !/不要|削除|消し/.test(req);
-      edits.push('通知文機能を' + (model.notify ? '追加' : '非表示'));
-    }
-    const name =
-      req.match(/[「『"“](.{1,25}?)[」』"”]/)?.[1] ||
-      req.match(/^([^\s、。]{1,10}?)(?:の列|列|欄|の項目|を追加)/)?.[1];
-    if (!/管理画面|管理機能/.test(req) && name && /題名|タイトル|アプリ名/.test(req)) {
-      model.title = name;
-      edits.push('タイトルを変更');
-    } else if (
-      !/管理画面|管理機能/.test(req) &&
-      name &&
-      /追加|増や/.test(req) &&
-      !model.columns.includes(name)
-    ) {
-      model.columns.splice(1, 0, name);
-      model.rows.forEach((r) => r.splice(1, 0, ''));
-      edits.push('「' + name + '」列を追加');
-    } else if (
-      name &&
-      /削除|消し|外し/.test(req) &&
-      model.columns.includes(name) &&
-      !/ステータス|状態|対応状況/.test(name) &&
-      model.columns.length > 2
-    ) {
-      let i = model.columns.indexOf(name);
-      model.columns.splice(i, 1);
-      model.rows.forEach((r) => r.splice(i, 1));
-      edits.push('「' + name + '」列を削除');
-    }
-    if (!edits.length)
-      throw Error('この修正にはClaudeが必要です。');
-  }
-  const json = JSON.stringify(model).replaceAll('<', '\\u003c');
-  let html = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(model.title)}</title><style>
- *{box-sizing:border-box}body{font:14px/1.55 "Hiragino Sans",Meiryo,sans-serif;margin:0;color:#173045;background:#f5f7fc}
- #trial{padding:clamp(14px,4vw,50px);max-width:1200px;margin:auto}h1{font-size:clamp(20px,4.5vw,34px);margin:12px 0 22px;overflow-wrap:anywhere}small{color:#567083}
- .bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}button,select,input,textarea{border:1px solid #d1dceb;background:white;padding:9px 11px;border-radius:8px;color:inherit;font:inherit;min-width:0}button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.95)}.primary{color:white;background:var(--accent);border-color:transparent}
- #q{flex:1;min-width:120px}section{overflow:auto;background:white;border:1px solid #dbe4ef;border-radius:13px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{white-space:nowrap;max-width:320px;text-overflow:ellipsis;overflow:hidden;text-align:left;padding:13px 11px;border-bottom:1px solid #edf0f6}th{background:#eef3fa;color:#435872}td button{padding:5px 8px;font-size:12px}.done,.pending{border:0;font-weight:bold}.done{background:#e6f6ef;color:#166744}.pending{background:#fff0da;color:#99560c}#count{margin-right:auto}#none{padding:22px}textarea{width:100%;margin:9px 0}dialog{border:0;border-radius:14px;max-width:min(460px,95vw);padding:22px}dialog::backdrop{background:#101f4280}label{display:block;margin-bottom:9px;font-size:13px}label input{display:block;width:100%}#delete{color:#b1362a}#letter{padding:14px}
- details{border:1px solid #d1dceb;background:white;border-radius:11px;padding:12px 15px;margin:0 0 18px}summary{font-weight:bold;color:var(--accent);cursor:pointer}p{font-size:13px}.bar input{flex:1;min-width:105px}button:disabled{opacity:.54}
- @media(max-width:448px){
-  table,tbody,tr,td{display:block}thead{display:none}table{width:100%}
-  tr{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;align-items:start}tr+tr{border-top:1px solid #d9e1ec}
-  td{display:flex;align-items:flex-start;flex-direction:column;gap:2px;min-width:0;border:0;padding:0;white-space:normal;overflow-wrap:anywhere;font-size:13px}
-  td:before{content:attr(data-label);font-size:10.5px;color:#586b82}
-  td:first-child{grid-row:1;grid-column:1/-1;font-size:15px;font-weight:650}
-  td:last-child{grid-column:2;grid-row:1;justify-self:end}td:last-child:before{display:none}td:first-child{padding-right:60px}
-  td button{padding:6px 10px}#trial{padding:13px}#q{min-width:94px}
-  .bar{gap:6px}.bar button,.bar select{padding:9px 8px;font-size:13px}
-  dialog{max-width:94vw;width:94vw;padding:18px}label input{font-size:16px}
- }
- </style></head><body><div id="trial"><small>試作品　／　架空データ・外部送信なし</small><h1></h1><p style="color:#536480;margin:-9px 0 20px">例えば、「未対応」を選んで「CSV出力」を押すと、対応が必要な行だけを保存できます。</p><details id="admin" hidden><summary>管理画面</summary><p id="stats"></p><small>表示中の行が対象です。試作のため権限認証はありません。</small><form id="bulk"><div class="bar"><input id="assign" aria-label="新しい担当者" required maxlength="64" placeholder="新しい担当者"><button type="button" id="update" class="primary"></button></div><small id="result" role="status"></small> <button type="button" id="undo" hidden>一括変更を取り消す</button></form></details><div class="bar"><input id="q" aria-label="検索" placeholder="キーワードで検索"><select aria-label="状態"><option value="all">全件</option><option value="pending">未対応</option><option value="done">完了</option></select><button id="new" class="primary">＋ 追加</button></div>
- <section><table><thead></thead><tbody></tbody></table><div hidden id="none">条件に合うデータがありません。</div></section>
- <div class="bar"><span id="count"></span><button id="csv">CSV出力</button><button id="notify" class="primary">通知文を作る</button></div><section id="letter" hidden>通知案　／　内容を確認してコピーしてください<textarea aria-label="通知案" rows="8"></textarea></section><small>操作結果はこの画面を開いている間のみ保持します。必要なデータはCSVで保存してください。</small>
- <dialog id="editor"><form id="form"><div id="fields"></div><div class="bar"><button type="button" id="delete">削除</button><button type="button" id="cancel">キャンセル</button><button type="button" id="commit" class="primary">保存</button></div></form></dialog></div><script>(${trialApp.toString()})(${json})<\/script></body></html>`;
-  return {
-    html,
-    model,
-    engine: 'ローカル試作',
-    changes:
-      edits.join('、') ||
-      '一覧の検索・追加・編集・完了切替・CSV出力' + (model.notify ? 'と通知案の作成' : '') + 'を試せます。',
-    todos: [],
-  };
-}
 function guarded(code) {
   const csp = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-src 'none'"><meta name="referrer" content="no-referrer">`;
   return '<!DOCTYPE html>' + csp + code.replace(/<!doctype[^>]*>/i, '');
@@ -789,7 +429,7 @@ function slideExport() {
   return (
     '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
     esc(p.title) +
-    '　図解スライド</title><style>body{margin:0;background:#e7edf4;font-family:Arial,"Hiragino Sans",sans-serif}article{container-type:inline-size;max-width:1280px;margin:1em auto}' +
+    '　図解スライド</title><style>body{margin:0;background:#f8f8fb;font-family:Arial,"Hiragino Sans",sans-serif}article{container-type:inline-size;max-width:1280px;margin:1em auto}' +
     slideCss() +
     '@page{size: 13.333in 7.5in;margin:0}@media print{article{margin:0;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body>' +
     pages()

@@ -36,7 +36,7 @@ function keyRows() {
   return Object.entries(keyNames)
     .map(([id, label]) => {
       const s = k[id] || {};
-      return `<div class="keyRow"><div class="linkTop"><h3>${esc(label)}</h3><span class="linked ${s.set ? 'yes' : ''}">${s.set ? '登録済み ••••' + esc(s.last4 || '') : '未登録'}</span></div>
+      return `<div class="keyRow"><div class="linkTop"><h3>${esc(label)}</h3><span class="linked">${s.set ? '登録済み ••••' + esc(s.last4 || '') : '未登録'}</span></div>
  ${s.updatedAt || s.updated_at ? `<small>${esc(when(s.updatedAt || s.updated_at))}　${esc(s.updatedBy || s.updated_by || '')}</small>` : ''}
  <label class="field">${esc(label)}のキー<input id="key-${esc(id)}" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" maxlength="8192"></label>
  <div class="linkActions">${s.set ? linkButton('removeKey:' + id, '削除', '', 'ghost') : ''}<span></span>${linkButton('saveKey:' + id, '確認して保存', 'check', 'primary')}</div></div>`;

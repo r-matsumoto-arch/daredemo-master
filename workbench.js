@@ -2,12 +2,12 @@
 function panelIntro() {
   const b = currentBuild(),
     rev = activeVersion() + 1;
-  return `<div class="revisionTitle"><div><strong>${esc(kinds[b?.plan?.target] || '試作品')}</strong><span>v${rev}</span></div></div>
- ${hearingNewer() && rev === p.builds.length ? '<div class="note adminrow"><span>ヒアリングが更新されました</span>' + button('build', '作り直す', 'refresh-cw', 'outline') + '</div>' : ''}
+  return `<div class="revisionTitle"><h2>${esc(kinds[b?.plan?.target] || '試作品')}</h2><span>v${rev}</span></div>
+ ${hearingNewer() && rev === p.builds.length ? '<div class="note"><span>ヒアリングが更新されました</span>' + button('build', '作り直す', 'refresh-cw', 'outline') + '</div>' : ''}
  <div class="chatlog" id="log" role="log"></div>
- <div class="lower"><div class="modelRow">${readyForAI() ? '<span><i></i>Claude Opus 5.5</span>' : button('enableClaude', 'Claudeを設定', 'settings-2', 'text')}${button('importFeedback', '改善点を読み込む', 'upload', 'text')}</div>
+ <div class="lower">${readyForAI() ? '' : '<div class="modelRow">' + button('enableClaude', 'Claudeを設定', 'settings-2', 'outline') + '</div>'}
  ${compose('例　今日が期限の案件を先頭にして赤く表示')}
- <div class="actions footrow">${button('artifacts', '手順書・コード', 'files', 'text')}${go('acceptMock', 'これで完了')}</div></div>`;
+ <div class="actions footrow"><div class="row">${button('importFeedback', '改善点を読み込む', 'upload')}${button('artifacts', '手順書・コード', 'files')}</div>${go('acceptMock', 'これで完了')}</div></div>`;
 }
 function artifactList(b) {
   return `<div class="attachmentList">${(b?.plan?.files || []).map((f, i) => `<div>${ic('code-xml', 17)}<b>${esc(f.name)}</b>${button('inspectCode:' + i, '開く', '', 'text')}${tool('getCode:' + i, 'download', 'このコードを保存')}</div>`).join('')}</div>`;
@@ -69,7 +69,8 @@ function stepGuide() {
  <div id="handOff">${
    delivered()
      ? receiptBlock()
-     : `${ticket.status === 'withdrawn' ? '<p class="recalled">取り戻しました</p>' : ''}
+     : `<h3>仕上げの依頼</h3>${ticket.status === 'withdrawn' ? '<p>取り戻しました。</p>' : ''}
+ ${completed === total ? '' : '<p>すべての手順を確認済みにすると、AIチームに依頼できます。</p>'}
  ${button('survey', 'AIチームに依頼', 'arrow-right', 'primary', completed === total ? '' : 'disabled')}`
  }</div>
  </div><div class="actions guideFoot">${delivered() ? button('receipt', '依頼状況', 'file-text', 'text') : button('backMock', '修正に戻る', 'arrow-left', 'text')}${button('ask:' + Math.max(0, current), 'AIに相談', 'messages-square', 'outline')}</div>`;
@@ -85,8 +86,7 @@ function consultation(index, question = '') {
   const s = plan().steps[index];
   pop(
     'AIに相談',
-    `<div class="advisor"><div class="modelRow"><span><i></i>Claude Sonnet 5.5</span><b>手順 ${index + 1}</b></div>
- <h3>${esc(s.title)}</h3>
+    `<div class="advisor"><h3>${two(index + 1)}　${esc(s.title)}</h3>
  <div id="adviceLog">${(p.advice || [])
    .filter((a) => a.index === index)
    .map(
@@ -96,7 +96,7 @@ function consultation(index, question = '') {
    .join('')}</div>
  <textarea id="askText" rows="3" maxlength="4000" placeholder="どの操作で何が起きたか" aria-label="相談内容">${esc(question)}</textarea>
  <p role="alert" id="adviceError"></p>
- <div class="actions">${button('close', '手順に戻る', '', 'text')}${readyForAI() ? button('question:' + index, '相談', 'arrow-up', 'primary') : button('enableClaude', 'Claudeを設定', 'settings-2', 'primary')}</div></div>`,
+ <div class="actions">${button('close', '手順に戻る', 'arrow-left')}${readyForAI() ? button('question:' + index, '相談', 'arrow-up', 'primary') : button('enableClaude', 'Claudeを設定', 'settings-2', 'primary')}</div></div>`,
     'advisor',
   );
   $('#adviceLog').scrollTop = $('#adviceLog').scrollHeight;
@@ -107,10 +107,10 @@ function askTeam() {
   pop(
     'AIチームに依頼',
     `<div class="requestForm">
- <p class="rqLead">仕上げたいところ</p>
+ <h3 class="rqLead">仕上げたいところ</h3>
  <div class="rqOptions">${TEAM_OPTIONS.map((s, i) => `<label><input type="checkbox" value="${i}" ${selected.preferences?.includes(i) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>
  <label class="field">ご希望<textarea id="wishes" rows="3" maxlength="3000" placeholder="例　営業部の5人で共有し、他人の案件は編集不可">${esc(selected.notes || '')}</textarea></label>
- <p id="surveyError" role="alert"></p><div class="actions">${button('close', '戻る', '', 'text')}${button('submitRequest', '送信', 'arrow-up', 'primary')}</div></div>`,
+ <p id="surveyError" role="alert"></p><div class="actions">${button('close', '戻る', 'arrow-left')}${button('submitRequest', '送信', 'arrow-up', 'primary')}</div></div>`,
     'survey',
   );
 }
@@ -122,22 +122,22 @@ function offlineNotes(source, label, version) {
  <meta http-equiv="Content-Security-Policy" content="default-src 'none';frame-src 'self' data: blob:;script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:;img-src data: blob:;base-uri 'none';form-action 'none'">
  <title>${esc(p.title)}　${artifact}｜ダレデモマスター</title>
  <style>
- *{box-sizing:border-box}body{margin:0;color:#19263a;font:13px/1.6 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}header{border-bottom:1px solid #dce2ed;background:white;display:flex;gap:12px;align-items:center;height:54px;padding:0 21px;flex:none;min-width:0}
- .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;color:#101a30;letter-spacing:-.035em;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}.brand em{font-style:normal;color:#2754df}
- h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:14px;font-weight:600;border-left:1px solid #d8dfeb;padding:0 0 0 18px;margin-left:5px}
- .rev{font:500 11px/1.4 system-ui;white-space:nowrap;padding:3px 7px;color:#5b6982;background:#f2f4f8;border-radius:5px}.mode{margin-left:auto;color:#5c6d86;display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap}
- iframe{border:0;display:block;flex:1 1 auto;width:100%;min-height:0;background:white}
- button,textarea{font:inherit}button{background:white;color:#394c68;border:1px solid #d7deea;border-radius:7px;padding:7px 13px;cursor:pointer;font-weight:550;display:inline-flex;gap:7px;align-items:center;justify-content:center;white-space:nowrap}
- button:hover{background:#f2f5fe;color:#294fc8}button:focus-visible,textarea:focus-visible{outline:2px solid #4166db;outline-offset:2px}#openNote{font-size:12px;padding:6px 11px;flex:none}
- dialog{width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 30px);border:1px solid #d6dfed;border-radius:15px;padding:21px;color:#19263a;box-shadow:0 12px 68px #142a542c}dialog::backdrop{background:#15223959}
- h2{font-size:18px;margin:0}p{color:#54627b;margin:12px 0;font-size:13px;line-height:1.7}
- .actions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}textarea{border-radius:8px;padding:11px;width:100%;min-height:130px;resize:vertical;color:inherit;font-size:15px;border:1px solid #cbd6e5}
- #dl{background:#3056d8;color:white;border-color:#3056d8}#dl:hover{background:#2047bd}#msg{color:#274ac4;min-height:20px;margin:4px 0 9px}#hide{font-size:21px;width:30px;height:30px;border:0;line-height:1}
- @media(max-width:720px){header{height:48px;padding:0 11px;gap:8px}h1{font-size:12.5px;padding-left:9px;margin:0}.brand{font-size:17px;gap:4px}.brand svg{width:24px}.rev{display:none}.mode{font-size:11px}}
- @media(max-width:580px){.brand strong{font-size:13px}.mode{display:none}header{height:51px}.brand{gap:4px}.brand svg{width:21px}header h1{font-size:11px;line-height:1.35;overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#openNote{margin-left:auto;padding:6px 8px;gap:4px;font-size:11px}textarea{font-size:16px}}
- @media(max-width:490px){header{height:55px;position:relative;padding:0 10px;gap:5px;flex:none}.brand{align-self:flex-start;margin-top:5px}.brand strong{font-size:13px}.brand svg{height:22px}header h1{border:none;position:absolute;bottom:6px;left:11px;width:calc(100% - 139px);line-height:1.4;display:block;white-space:nowrap;color:#51647f;padding:0}#openNote{height:32px}}@media print{header,dialog{display:none}iframe,body{height:auto;overflow:visible}}
+ *{box-sizing:border-box}body{margin:0;color:#000;font:14px/1.75 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;word-break:auto-phrase}header{border-bottom:1px solid #ccc;background:#fff;display:flex;gap:16px;align-items:center;height:60px;padding:0 24px;flex:none;min-width:0}
+ .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;color:#000;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}.brand em{font-style:normal;color:#0055ad}
+ h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:15px;font-weight:600;border-left:1px solid #ccc;padding:0 0 0 16px}
+ .rev{font-size:13px;white-space:nowrap;color:#626264}.mode{margin-left:auto;color:#626264;display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap}
+ iframe{border:0;display:block;flex:1 1 auto;width:100%;min-height:0;background:#fff}
+ button,textarea{font:inherit}button{background:#fff;color:#000;border:1px solid #666;border-radius:8px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:nowrap;transition:border-color .16s,color .16s,background-color .16s}
+ button:hover{border-color:#0055ad;color:#0055ad}button:focus-visible,textarea:focus-visible{outline:2px solid #008bf2;outline-offset:2px}#openNote{font-size:14px;flex:none}
+ dialog{width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 32px);border:1px solid #333;border-radius:8px;padding:24px;color:#000}dialog::backdrop{background:#f8f8fb}
+ h2{font-size:18px;margin:0}p{margin:12px 0;font-size:14px;line-height:1.75}
+ .actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}textarea{border-radius:8px;padding:12px;width:100%;min-height:132px;resize:vertical;color:inherit;font-size:16px;line-height:1.75;border:1px solid #666}
+ #dl{background:#0055ad;color:#fff;border-color:#0055ad}#dl:hover{background:#00234b;border-color:#00234b;color:#fff}#msg{color:#0055ad;min-height:24px;margin:4px 0 8px}#hide{font-size:22px;width:44px;height:44px;border:0;line-height:1}
+ @media(prefers-reduced-motion:reduce){button{transition:none}}
+ @media(max-width:720px){header{height:56px;padding:0 12px;gap:8px}h1{font-size:13px;padding-left:8px}.brand{font-size:17px;gap:4px}.brand svg{width:24px}.rev{display:none}.mode{display:none}#openNote{margin-left:auto;font-size:13px;padding:0 12px}textarea{font-size:16px}}
+ @media(max-width:490px){header{height:auto;min-height:56px;flex-wrap:wrap;padding:8px 12px}header h1{order:3;flex-basis:100%;border:none;padding:0;font-size:13px}}@media print{header,dialog{display:none}iframe,body{height:auto;overflow:visible}}
  </style></head><body>
- <header><div class="brand"><svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><path fill="#173ded" d="M2 28 20 19 38 28 20 37Z"/><g stroke="#fff" stroke-width="1.8"><path fill="#335bff" d="M1 20 20 10 39 20 20 30Z"/><path fill="#456fff" d="M1 11 20 1 39 11 20 21Z"/></g></svg><strong>ダレデモ<em>マスター</em></strong></div>
+ <header><div class="brand"><svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><path fill="#00234b" d="M2 28 20 19 38 28 20 37Z"/><g stroke="#fff" stroke-width="1.8"><path fill="#0055ad" d="M1 20 20 10 39 20 20 30Z"/><path fill="#008bf2" d="M1 11 20 1 39 11 20 21Z"/></g></svg><strong>ダレデモ<em>マスター</em></strong></div>
  <h1 title="${esc(p.title)}">${esc(p.title)}</h1><span class="rev">${artifact} v${rev}</span>
  <span class="mode"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"><path d="M12 2Q15 5 20 6V12Q20 18 12 22 4 18 4 12V6Q9 5 12 2ZM8 12L11 15 16 9"/></svg>外部送信なし</span>
  <button id="openNote" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V11M17 4L9 12 8 16 12 15 21 6Q22 5 20 3 19 2 17 4ZM16 5L19 8"/></svg>改善点を伝える</button></header>
@@ -171,18 +171,8 @@ function bundleFields() {
 }
 function installBatch(out, extra) {
   p.spec = out.spec;
-  if (out.local) p.target = out.plan.target;
-  const b = out.local ? { ...localBuild(), plan: out.plan } : out.build;
-  const preset = samples[0];
-  if (out.local && !extra.request && p.sample === 0 && p.files.length === 1 && p.files[0].example &&
-      p.brief === preset.brief && p.title === preset.title &&
-      typeof SALES_DEMO !== 'undefined') {
-    b.html = SALES_DEMO;
-    delete b.model;
-    b.changes='「本日期限」を選んで「通知文を作成」を押すと、担当者別の通知文を確認できます。';
-  }
+  const b = out.build;
   if (extra.request) msg('user', extra.request, '修正依頼', 4);
-  if (out.local) b.changes = 'ローカルのひな型です。' + b.changes;
   // basis: which hearing result this version was built from (a newer hearing offers a rebuild).
   if (!extra.request) b.basis = p.hearing?.updatedAt || 0;
   else b.basis = currentBuild()?.basis || 0;
