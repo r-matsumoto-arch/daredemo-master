@@ -340,7 +340,7 @@ main[data-pane='docs'] {
   display: flex;
   gap: var(--s2) var(--s4);
   flex-wrap: wrap;
-  padding: 0 var(--s4);
+  padding: var(--s2) var(--s4);
 }
 .open {
   display: inline-flex;

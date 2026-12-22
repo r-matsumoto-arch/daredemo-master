@@ -307,7 +307,7 @@ window.addEventListener('message', (event) => {
 });
 // What the right side shows. Unchanged between two stages: the panel stays, with what was typed into the prototype.
 const rightKey = () =>
-  JSON.stringify([p.id, view, buildIndex, p.builds.length, p.hearing?.updatedAt || 0, p.title, p.step === 4, stepMode()]);
+  JSON.stringify([p.id, homeLayout(), view, buildIndex, p.builds.length, p.hearing?.updatedAt || 0, p.title, p.step === 4, stepMode()]);
 function renderRight() {
   let r = $('#right');
   if (!r) return;

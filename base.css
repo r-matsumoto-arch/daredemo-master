@@ -779,6 +779,14 @@ button.pj:hover {
     display: none;
   }
 }
+/* 右のスクロールバーが出ても消えても、工程とメニューの位置が動かない */
+@media (min-width: 901px) {
+  .barrow,
+  .stepnav {
+    width: calc(100vw - 16px);
+    max-width: 100%;
+  }
+}
 /* スマホ: 工程は番号だけ並べ、開いている工程だけ名前も出す */
 @media (max-width: 720px) {
   :root {

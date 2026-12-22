@@ -435,7 +435,7 @@ button.flowstep:hover b {
   grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
   gap: var(--s6);
   height: calc(100dvh - var(--head));
-  min-height: 560px;
+  min-height: 440px;
   max-width: 1920px;
   padding: var(--s5) var(--s6);
 }
@@ -1790,7 +1790,7 @@ dialog.congrat .modalbody {
     flex-direction: column;
     gap: var(--s3);
     padding: var(--s3) var(--s4) var(--s4);
-    min-height: 480px;
+    min-height: 440px;
   }
   .mobiletabs {
     display: flex;
