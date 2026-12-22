@@ -498,7 +498,7 @@
     var b = $('#btnStartAgain');
     if (!b) {
       b = document.createElement('div'); b.className = 'sys';
-      b.innerHTML = '<button class="cta again" id="btnStartAgain">再接続して続ける</button>';
+      b.innerHTML = '<button class="btn primary again" id="btnStartAgain">再接続して続ける</button>';
       msgs.appendChild(b);
       b.querySelector('button').onclick = function () { b.remove(); if (S.mode === 'demo') S.mode = 'face'; connect(true); };
     }
@@ -530,7 +530,7 @@
     sysMsg(hhmm() + ' 会話を終了しました');
     queueSave(0);
     var again = document.createElement('div'); again.className = 'sys';
-    again.innerHTML = '<button class="cta again">続きから話す</button>';
+    again.innerHTML = '<button class="btn primary again">続きから話す</button>';
     again.querySelector('button').onclick = function () { again.remove(); if (S.mode === 'demo') S.mode = 'face'; connect(true); };
     msgs.appendChild(again); scrollDown(true);
   }
@@ -1071,7 +1071,7 @@
     if (!S.ready) setState('資料の作成でエラーが起きました', '「資料をもう一度作成する」を押してください');
     notifyDone('すみません、資料の作成中にエラーが起きました。画面の「資料をもう一度作成する」を押してください。');
     var rb = document.createElement('div'); rb.className = 'sys';
-    rb.innerHTML = '<button class="cta again">資料をもう一度作成する</button>';
+    rb.innerHTML = '<button class="btn primary again">資料をもう一度作成する</button>';
     rb.querySelector('button').onclick = function () { rb.remove(); startGeneration('retry'); };
     msgs.appendChild(rb); scrollDown(true);
   }

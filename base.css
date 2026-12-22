@@ -1,7 +1,7 @@
 /* ダレデモマスター 共通の見た目（スタジオ index.html とヒアリング hearing/index.html）
    色はデジタル庁のカラーパレット「Light Blue」だけを使う。影・グロー・半透明・グラデーションは使わない。
-   面の使い分け: ヘッダー＝青（--highlight）／ 背景＝薄い青（--blue-50・--blue-200）／ 読む・書く場所＝白いカード。
-   飾りは4つだけ: 下に厚みのあるボタン、黄色い枠の吹き出し（.say）、＼…／の強調（.callout）、色付きのアイコン（.fi）。 */
+   面の使い分け: 背景＝薄い青（--blue-50）／ ヘッダーと、読む・書く場所＝白。
+   飾りは4つだけ: 次へ進む重要なボタン（.btn.primary.go）の下の厚み、黄色い枠の吹き出し（.say）、＼…／の強調（.callout）、色付きのアイコン（.fi）。 */
 @font-face {
   font-family: Manrope;
   src: url('manrope.woff2') format('woff2');
@@ -218,8 +218,8 @@ input[type='radio'] {
 }
 
 /* ---------- ボタン ----------
-   btn: 文字だけ（ホバーで下線）／ outline: 白地＋青い枠 ／ primary: 濃い青に白抜きの丸いボタン（次へ進む・決める）
-   outline と primary は下側に濃い色の厚みを付け、押すと沈む。影ではなく下の枠線で描く */
+   btn: 文字だけ（ホバーで下線）／ outline: 白地に枠 ／ primary: 濃い青に白抜き。
+   primary go: 次の工程へ進む重要なボタンだけ。丸く、下側に濃い色の厚みを付け、押すと沈む（影ではなく下の枠線で描く） */
 button {
   background: none;
   border: 0;
@@ -253,49 +253,48 @@ button {
   flex: none;
 }
 .btn.outline {
-  border-color: var(--primary);
-  border-bottom-width: 3px;
+  border-color: var(--field-line);
   background: var(--white);
-  color: var(--primary);
 }
 .btn.outline:hover {
-  border-color: var(--blue-1200);
-  color: var(--blue-1200);
+  border-color: var(--primary);
+  color: var(--primary);
   text-decoration-line: none;
 }
 .btn.primary {
-  min-height: 52px;
   padding: 0 var(--s5);
-  border: 0;
-  border-bottom: 4px solid var(--blue-1200);
-  border-radius: var(--pill);
+  border-color: var(--primary);
   background: var(--primary);
   color: var(--white);
-  font-weight: 700;
 }
 .btn.primary:hover {
+  border-color: var(--blue-1200);
   background: var(--blue-1200);
-  border-color: var(--blue-600);
   color: var(--white);
   text-decoration-line: none;
 }
-.btn.primary:active,
-.btn.outline:active,
-.btn.danger:active {
+.btn.primary.go {
+  min-height: 52px;
+  border: 0;
+  border-bottom: 4px solid var(--blue-1200);
+  border-radius: var(--pill);
+  font-weight: 700;
+}
+.btn.primary.go:hover {
+  border-color: var(--blue-600);
+}
+.btn.primary.go:active {
+  border-bottom-color: var(--blue-1200);
   transform: translateY(2px);
 }
-.btn.primary:active {
-  border-bottom-color: var(--blue-1200);
-}
-.btn.primary svg:last-child:not(:first-child) {
+.btn.primary.go svg:last-child:not(:first-child) {
   transition: transform var(--t);
 }
-.btn.primary:hover svg:last-child:not(:first-child) {
+.btn.primary.go:hover svg:last-child:not(:first-child) {
   transform: translateX(3px);
 }
 .btn.danger {
   border-color: var(--error);
-  border-bottom-width: 3px;
   background: var(--white);
   color: var(--error);
 }
@@ -316,6 +315,9 @@ button {
 .btn.primary:disabled {
   color: var(--gray-800);
   background: var(--line);
+  border-color: var(--line);
+}
+.btn.primary.go:disabled {
   border-color: var(--gray-600);
 }
 .iconbtn {
@@ -419,8 +421,6 @@ button {
   min-width: 0;
   min-height: 44px;
   padding: 0 var(--s3);
-  border: 0;
-  border-bottom: 3px solid transparent;
   border-radius: var(--r);
   color: var(--blue-1200);
   font-size: 15px;
@@ -434,7 +434,6 @@ button {
 }
 .switch button.on,
 .switch button.chosen {
-  border-bottom-color: var(--blue-400);
   background: var(--white);
   color: var(--primary);
   font-weight: 700;
@@ -484,11 +483,13 @@ button {
 .sheettabs button:focus-visible {
   outline-offset: -4px;
 }
-/* 画面全体に重ねる場所（ダイアログの後ろ・作業中・ログイン）の景色 */
+/* 画面全体に重ねる場所（ダイアログの後ろ・作業中） */
 .overlay,
-#pending,
+#pending {
+  background: var(--blue-50);
+}
 dialog::backdrop {
-  background: var(--blue-200) url('scene.svg') center bottom / max(100%, 900px) auto no-repeat;
+  background: var(--blue-200);
 }
 
 /* ---------- ヘッダー（2段: ブランド・案件名・メニュー ／ 7つの工程） ---------- */
@@ -497,38 +498,11 @@ dialog::backdrop {
   top: 0;
   z-index: 20;
   flex: none;
-  background: var(--primary);
-  color: var(--white);
-}
-.appbar :focus-visible {
-  outline-color: var(--yellow-400);
-}
-.appbar .btn {
-  color: var(--white);
-}
-.appbar .btn:not(.outline):not(.primary):hover {
-  color: var(--white);
-}
-.appbar .btn.outline {
-  border-color: var(--blue-400);
-  border-width: 0 0 3px;
-  color: var(--primary);
-}
-.appbar .btn.outline:hover {
-  border-color: var(--yellow-400);
-  color: var(--blue-1200);
-}
-/* 青いヘッダーの上の「次へ進む」は黄色 */
-.appbar .btn.primary {
-  border-color: var(--yellow-800);
-  background: var(--yellow-400);
-  color: var(--text);
-}
-.appbar .btn.primary:hover {
+  border-bottom: 1px solid var(--blue-200);
   background: var(--white);
 }
 .barrow {
-  height: var(--top-h);
+  height: calc(var(--top-h) - 1px);
   display: flex;
   align-items: center;
   gap: var(--s4);
@@ -540,11 +514,11 @@ dialog::backdrop {
   align-items: center;
   gap: var(--s2);
   flex: none;
-  color: var(--white);
+  color: var(--text);
   text-decoration: none;
 }
 a.brand:hover {
-  color: var(--white);
+  color: var(--text);
 }
 a.brand:hover b {
   text-decoration: underline;
@@ -554,17 +528,6 @@ a.brand:hover b {
   width: 30px;
   height: 30px;
 }
-.appbar .mark path {
-  fill: var(--blue-400);
-}
-.appbar .mark path:nth-child(2) {
-  fill: var(--blue-200);
-  stroke: var(--primary);
-}
-.appbar .mark path:nth-child(3) {
-  fill: var(--white);
-  stroke: var(--primary);
-}
 .brand b {
   font-size: 20px;
   font-weight: 800;
@@ -573,7 +536,7 @@ a.brand:hover b {
 }
 .brand em {
   font-style: normal;
-  color: var(--blue-200);
+  color: var(--primary);
 }
 .pj {
   display: inline-flex;
@@ -582,10 +545,10 @@ a.brand:hover b {
   min-width: 0;
   max-width: 34vw;
   padding: 0 0 0 var(--s4);
-  border-left: 1px solid var(--blue-400);
+  border-left: 1px solid var(--line);
   font-size: 15px;
   font-weight: 600;
-  color: var(--white);
+  color: var(--text);
   white-space: nowrap;
   text-underline-offset: 0.25em;
 }
@@ -594,7 +557,7 @@ a.brand:hover b {
   text-overflow: ellipsis;
 }
 button.pj:hover {
-  color: var(--white);
+  color: var(--primary);
   text-decoration: underline;
 }
 .barnav {
@@ -611,9 +574,9 @@ button.pj:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: var(--blue-200);
+  color: var(--label);
 }
-/* 工程: 濃紺の溝に並ぶボタン。開いている工程だけが白く浮く。終えた工程はチェック、進行中の工程は黄色の文字 */
+/* 工程: 薄い青の溝に並ぶ白いボタン。開いている工程だけが濃い青。終えた工程はチェック、進行中の工程は青い枠 */
 .stepnav {
   height: var(--nav-h);
   padding: 0 var(--s5) var(--s3);
@@ -624,7 +587,7 @@ button.pj:hover {
   height: 100%;
   padding: var(--s1);
   border-radius: 14px;
-  background: var(--blue-1200);
+  background: var(--blue-200);
 }
 .stepnav li {
   display: flex;
@@ -639,10 +602,10 @@ button.pj:hover {
   gap: var(--s2);
   min-width: 0;
   padding: 0 var(--s2);
-  border-bottom: 3px solid transparent;
+  border: 2px solid var(--white);
   border-radius: var(--r);
-  background: var(--primary);
-  color: var(--white);
+  background: var(--white);
+  color: var(--text);
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
@@ -664,19 +627,25 @@ button.pj:hover {
 }
 .stage.done .ck {
   display: block;
+  color: var(--primary);
 }
 .stage.now {
-  color: var(--yellow-400);
+  border-color: var(--primary);
+  color: var(--primary);
 }
 .stage:hover {
-  background: var(--blue-200);
-  color: var(--blue-1200);
+  border-color: var(--blue-50);
+  background: var(--blue-50);
+  color: var(--primary);
 }
 .stage.on {
-  border-bottom-color: var(--blue-400);
-  background: var(--white);
-  color: var(--primary);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--white);
   font-weight: 700;
+}
+.stage.on .ck {
+  color: var(--white);
 }
 
 /* サーバー接続用の見えない枠（bridge.js） */

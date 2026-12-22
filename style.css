@@ -18,17 +18,6 @@ body {
   width: 100%;
   margin: 0 auto;
 }
-/* 最初の画面の上側とログインの後ろに敷く景色（ブランドの印と同じ、重なる板） */
-body:has(.home) {
-  background: var(--blue-50) url('scene.svg') center var(--head) / max(100%, 1460px) auto no-repeat;
-}
-.entry::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--blue-200) url('scene.svg') center bottom / max(100%, 900px) auto no-repeat;
-}
 .row {
   display: flex;
   align-items: center;
@@ -160,7 +149,7 @@ progress::-moz-progress-bar {
 .barnav .btn.outline,
 .barnav .btn.primary {
   padding: 0 var(--s4);
-  min-height: 42px;
+  min-height: 40px;
 }
 
 /* ---------- 開発の流れ（7工程を色付きのアイコンと点線でつなぐ） ---------- */
@@ -518,19 +507,9 @@ button.flowstep:hover b {
   margin-left: calc(var(--s3) * -1);
 }
 .revisionTitle {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s3);
   flex: none;
-}
-.revisionTitle h2 {
+  padding-bottom: var(--s2);
   font-size: 22px;
-}
-.revisionTitle span {
-  font-family: Manrope, sans-serif;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--primary);
 }
 .chatlog {
   padding: var(--s3) var(--s2) var(--s3) 0;
@@ -673,10 +652,8 @@ button.flowstep:hover b {
   width: 100%;
   min-height: 56px;
   padding: 0 var(--s4);
-  border: 1px solid var(--primary);
-  border-bottom-width: 3px;
+  border: 1px solid var(--field-line);
   background: var(--white);
-  color: var(--primary);
   text-align: left;
 }
 .btn.export > span {
@@ -691,8 +668,8 @@ button.flowstep:hover b {
   color: var(--label);
 }
 .btn.export:hover {
-  border-color: var(--blue-1200);
-  color: var(--blue-1200);
+  border-color: var(--primary);
+  color: var(--primary);
   text-decoration-line: none;
 }
 .googleLinks {
@@ -715,9 +692,6 @@ button.flowstep:hover b {
 .guideHead {
   display: grid;
   gap: var(--s2);
-}
-.guideHead small {
-  color: var(--label);
 }
 .guideHead h2 {
   font-size: 24px;
@@ -895,8 +869,7 @@ button.flowstep:hover b {
 }
 .ticketInfo .btn.outline {
   margin-top: var(--s2);
-  border-color: var(--blue-400);
-  border-width: 0 0 3px;
+  border-color: var(--white);
 }
 
 /* 右側: 試作品・文書・スライド */
@@ -926,16 +899,8 @@ button.flowstep:hover b {
   padding: var(--s1) var(--s3);
   font-size: 15px;
 }
-.ver {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
-}
 .apptop .row {
+  margin-left: auto;
   flex: none;
   flex-wrap: nowrap;
   gap: 0;
@@ -1062,17 +1027,7 @@ dialog.deskMode {
   gap: var(--s3);
   flex: none;
   padding: var(--s2) var(--s3) var(--s2) var(--s5);
-  background: var(--primary);
-  color: var(--white);
-}
-.modalhead .btn {
-  color: var(--white);
-}
-.modalhead .btn:hover {
-  border-color: var(--white);
-}
-.modalhead :focus-visible {
-  outline-color: var(--yellow-400);
+  border-bottom: 1px solid var(--blue-200);
 }
 .modalhead h2 {
   font-size: 20px;

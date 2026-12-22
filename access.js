@@ -36,7 +36,7 @@ function lockedScreen(state = loginState, note = state === loginState ? loginNot
       ? '<div class="connecting" role="status"><span>確認しています</span><span class="progress"></span></div>'
       : state === 'framed' || state === 'nourl' || state === 'origin'
         ? ''
-        : `<p class="callout">@tb-m.com のアカウントで使えます</p><button type="button" id="login" class="btn primary" data-action="login">Googleにログイン${ic('arrow-up-right', 20)}</button>`;
+        : `<p class="callout">@tb-m.com のアカウントで使えます</p><button type="button" id="login" class="btn primary go" data-action="login">Googleにログイン${ic('arrow-up-right', 20)}</button>`;
   const el = $('#main');
   el.className = 'entry';
   el.innerHTML = `<section class="welcome"><div class="loginCopy">
@@ -53,7 +53,7 @@ function autoTarget() {
 }
 function targetChoice() {
   return `<div class="targetChoice"><label for="target">作成するもの</label><select id="target">${Object.entries(
-    { auto: '自動判定　' + kinds[autoTarget()], ...kinds },
+    { auto: '自動判定', ...kinds },
   )
     .map(([key, v]) => `<option value="${key}" ${key === p.target ? 'selected' : ''}>${esc(v)}</option>`)
     .join('')}</select></div>`;
@@ -159,7 +159,7 @@ function detail(i) {
   $$('.queueItem').forEach((e) => e.classList.toggle('picked', e.dataset.action === 'queueRow:' + i));
   const due = new Date(item.at + 7 * 86400000).toLocaleDateString('ja-JP');
   $('#deskDetail').innerHTML =
-    `<small>${esc(kinds[item.target] || item.target || '')}　v${esc(item.version)}　#${esc(item.receipt)}</small>
+    `<small>受付番号　${esc(item.receipt)}</small>
  <h2>${esc(item.title)}</h2><p>${esc(item.email)}<br>受付　${esc(new Date(item.at).toLocaleString('ja-JP'))}　返信目安　${esc(due)}</p><hr>
  <h3>仕上げの希望</h3><ul>${item.options.map((s) => '<li>' + esc(s) + '</li>').join('')}</ul>
  <p class="noteText">${esc(item.notes || '補足なし')}</p>${button('openFolder:' + i, 'フォルダを開く', 'folder-open', 'outline')}

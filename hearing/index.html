@@ -7,10 +7,10 @@
 <meta name="referrer" content="no-referrer">
 <title>ヒアリング｜ダレデモマスター</title>
 <meta name="robots" content="noindex">
-<meta name="color-scheme" content="light"><meta name="theme-color" content="#0055ad">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff">
 <link rel="icon" href="../master.svg?v=c42d49e1b0" type="image/svg+xml">
-<link rel="stylesheet" href="../base.css?v=bee18f3575">
-<link rel="stylesheet" href="styles.css?v=b8cc1f496d">
+<link rel="stylesheet" href="../base.css?v=bc83902bb9">
+<link rel="stylesheet" href="styles.css?v=06007be2c7">
 </head>
 <body>
 <header class="appbar top">
@@ -19,7 +19,7 @@
     <span class="pj" id="pjTitle"></span>
     <nav class="barnav" aria-label="メニュー">
       <span class="usage" id="usage"></span>
-      <a class="btn primary" id="toProto" href="../" hidden>試作品をつくる<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+      <a class="btn primary go" id="toProto" href="../" hidden>試作品をつくる<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
       <button type="button" class="btn" id="btnHistory" aria-label="履歴"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>履歴</span></button>
       <button type="button" class="btn outline" id="btnNew" aria-label="新しく始める"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>新しく始める</span></button>
       <span class="me" id="me"></span>
@@ -61,7 +61,7 @@
           <label>推論の深さ<select id="effort"><option value="medium" selected>標準</option><option value="high">高</option><option value="xhigh">最高</option></select></label>
           <label class="check"><input type="checkbox" id="headphones"><span>ヘッドホンで話す</span></label>
         </div>
-        <button type="button" class="btn primary cta" id="btnStart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg><span id="btnStartLabel">会話をはじめる</span></button>
+        <button type="button" class="btn primary go cta" id="btnStart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg><span id="btnStartLabel">会話をはじめる</span></button>
       </div>
     </div>
     <div class="composer idle" id="composer">
@@ -103,7 +103,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <h2 id="loginTitle">ヒアリング</h2>
     <p id="loginMsg">確認しています</p>
-    <button type="button" class="btn primary" id="btnLogin" hidden>Googleにログイン<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button>
+    <button type="button" class="btn primary go" id="btnLogin" hidden>Googleにログイン<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></button>
   </div>
 </div>
 <div class="overlay" id="histBox" hidden>
@@ -120,6 +120,6 @@
 <script src="../bridge.js?v=9af2ae552c"></script>
 <script src="shared.js?v=7b31f3fe3b"></script>
 <script src="preview.js?v=bcc352b4af"></script>
-<script src="app.js?v=64bbe6c295"></script>
+<script src="app.js?v=3b2a0fc5b0"></script>
 </body>
 </html>

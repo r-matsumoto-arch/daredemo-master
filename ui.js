@@ -2,7 +2,8 @@ const button = (a, label, icon = '', cls = '', extra = '') =>
   `<button type="button" class="btn ${cls}" data-action="${esc(a)}" ${extra}>${icon ? ic(icon, 17) : ''}${label}</button>`;
 const tool = (a, icon, label, cls = '') =>
   button(a, '', icon, 'iconbtn ' + cls, `title="${esc(label)}" aria-label="${esc(label)}"`);
-const go = (a, l) => button(a, l + ic('arrow-right', 18), '', 'primary');
+// The one important button of a screen: on to the next stage.
+const go = (a, l) => button(a, l + ic('arrow-right', 18), '', 'primary go');
 const dialog = $('#dialog');
 let inputCache = '',
   smallPreview = false,
@@ -93,6 +94,8 @@ function workflow() {
 function compose(hint) {
   return `<div class="editor short"><textarea maxlength="10000" rows="2" id="chat" aria-label="修正内容" placeholder="${esc(hint)}">${esc(inputCache)}</textarea>${tool('send', 'arrow-up', '送信', 'primary send')}</div>`;
 }
+// Messages saved before 2026-12-22 start with a version number (v1　…), which the screen no longer shows.
+const plainText = (s) => String(s || '').replace(/^v\d+　/, '');
 function renderMessages() {
   const box = $('#log');
   if (!box) return;
@@ -101,7 +104,7 @@ function renderMessages() {
     .filter((m) => m.stage === 4)
     .map(
       (m) =>
-        `<div class="msg ${m.role === 'user' ? 'user' : ''}">${m.role === 'user' ? '' : '<div class="by">' + mark() + 'ダレデモマスター</div>'}<div class="bubble">${esc(m.text)}</div></div>`,
+        `<div class="msg ${m.role === 'user' ? 'user' : ''}">${m.role === 'user' ? '' : '<div class="by">' + mark() + 'ダレデモマスター</div>'}<div class="bubble">${esc(plainText(m.text))}</div></div>`,
     )
     .join('');
   if (near) box.scrollTop = box.scrollHeight;
@@ -129,7 +132,7 @@ function leftStage() {
  <div class="actions lower">${button('checkBack', '試作に戻る', 'arrow-left')}${go('checks', '管理・安全対策へ')}</div>`;
       case 6:
         return `<div class="scroll section"><h2>納品前の確認</h2>
- <div class="note"><span>最新版 v${p.builds.length}${p.builds.at(-1).model?.admin ? '　管理機能あり' : ''}</span>${p.builds.at(-1).model?.admin ? '' : button('admin', '管理画面を追加', 'plus', 'outline')}</div>
+ <div class="note"><span>最新版${p.builds.at(-1).model?.admin ? '　管理機能あり' : ''}</span>${p.builds.at(-1).model?.admin ? '' : button('admin', '管理画面を追加', 'plus', 'outline')}</div>
  <div class="tasks">${p.checks.map((t, i) => `<div class="task"><label><input type="checkbox" data-check="${i}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label></div>`).join('')}</div>
  <p>確認 ${p.checks.filter((t) => t.done).length} / ${p.checks.length}　・　未完了の作業 ${count}</p>
  ${count ? button('review', '残作業', 'list-checks', 'outline') : ''}
@@ -223,14 +226,14 @@ function googleLinks() {
   if (!list.length) return '';
   return `<div class="googleLinks">${list.map(([k, t]) => `<a class="btn outline" target="_blank" rel="noopener noreferrer" href="${safeURL(h[k])}">${t}${ic('external-link', 14)}</a>`).join('')}</div>`;
 }
-// Version of the prototype on screen: what changed in it, in words. With one version (or after 04,
-// where the latest is fixed) there is nothing to choose, so it is plain text and not a list.
-const versionText = (b, i) => 'v' + (i + 1) + '　' + cut(String(b?.changes || '').replace(/\s+/g, ' ').trim(), 40);
+// Which prototype is on screen, in words (no version number): the latest, one before, two before …
+// With one version (or after 04, where the latest is fixed) there is nothing to choose, so nothing is shown.
+const versionText = (b, back) =>
+  (back ? back + 'つ前' : '最新') + '　' + cut(String(b?.changes || '').replace(/\s+/g, ' ').trim(), 40);
 function versionPick(current) {
-  if (p.builds.length < 2 || stepMode())
-    return `<p class="ver" title="${esc(p.builds[current]?.changes)}">${esc(versionText(p.builds[current], current))}</p>`;
-  return `<select id="versions" aria-label="試作品の版">${p.builds
-    .map((b, i) => `<option value="${i}" ${current === i ? 'selected' : ''}>${esc(versionText(b, i))}</option>`)
+  if (p.builds.length < 2 || stepMode()) return '';
+  return `<select id="versions" aria-label="見る試作品">${p.builds
+    .map((b, i) => `<option value="${i}" ${current === i ? 'selected' : ''}>${esc(versionText(b, p.builds.length - 1 - i))}</option>`)
     .reverse()
     .join('')}</select>`;
 }
@@ -316,8 +319,6 @@ function renderRight() {
       '<div class="suggestEdit">' + button('suggestEdit', '改善点を伝える', 'pencil') + '</div>',
     );
   }
-  if (currentBuild() && $('#left .revisionTitle span'))
-    $('#left .revisionTitle span').textContent = 'v' + (activeVersion() + 1);
   attachFrame($('iframe', r));
   // A page image that no longer loads (its link expired) leaves its frame empty until new ones arrive.
   $$('.slidebox.shot img', r).forEach((img) =>
@@ -773,7 +774,7 @@ async function act(command) {
         break;
       case 'appDownload':
         return download(
-          offlineNotes(currentBuild().html, '試作品', activeVersion() + 1),
+          offlineNotes(currentBuild().html, '試作品'),
           nameFor('試作品.html'),
           'text/html;charset=utf-8',
         );
@@ -785,7 +786,7 @@ async function act(command) {
             await exportFile({ kind: 'slides', id: p.id }, nameFor('スライド.pdf'));
           });
         return download(
-          offlineNotes(slideExport(), 'スライド', p.builds.length || 1),
+          offlineNotes(slideExport(), 'スライド'),
           nameFor('図解スライド.html'),
           'text/html;charset=utf-8',
         );
