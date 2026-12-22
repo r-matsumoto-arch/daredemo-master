@@ -15,7 +15,11 @@ let ticket = {},
 const delivered = () => ['pending', 'sent'].includes(ticket.status);
 const readyForAI = () => !!config.claude;
 const logo = () => `<div class="brand" aria-label="ダレデモマスター">${mark()}<b>ダレデモ<em>マスター</em></b></div>`;
-const FEATURES = ['AIが業務をヒアリング', '要件定義書と説明資料も自動作成', 'セキュリティやデザインはAIチームへ依頼可能'];
+const FEATURES = [
+  ['AIが業務をヒアリング', 1],
+  ['要件定義書と説明資料も自動作成', 3],
+  ['セキュリティやデザインはAIチームへ依頼可能', 5],
+];
 // Before the bridge answers: wait. No answer (not signed in to Google): open the Apps Script page to
 // sign in, then use the browser's reload. Another account: one line.
 function lockedScreen(state = loginState, note = state === loginState ? loginNote : '') {
@@ -32,14 +36,14 @@ function lockedScreen(state = loginState, note = state === loginState ? loginNot
       ? '<div class="connecting" role="status"><span>確認しています</span><span class="progress"></span></div>'
       : state === 'framed' || state === 'nourl' || state === 'origin'
         ? ''
-        : `<button type="button" id="login" class="btn primary" data-action="login">Googleにログイン${ic('arrow-up-right', 20)}</button>`;
+        : `<p class="callout">@tb-m.com のアカウントで使えます</p><button type="button" id="login" class="btn primary" data-action="login">Googleにログイン${ic('arrow-up-right', 20)}</button>`;
   const el = $('#main');
   el.className = 'entry';
   el.innerHTML = `<section class="welcome"><div class="loginCopy">
   <h1>業務効率化システムを、<wbr>誰でも簡単に開発。</h1>
-  <ul class="features">${FEATURES.map((f) => '<li>' + ic('check', 24) + '<span>' + f + '</span></li>').join('')}</ul>
+  <ul class="features">${FEATURES.map(([f, i]) => '<li>' + stepIcon(i) + '<span>' + f + '</span></li>').join('')}</ul>
   <div class="loginForm">${actions}<p id="loginError" role="alert">${esc(line)}</p></div></div>
-  <div class="visual" inert aria-hidden="true">${flowList(false)}</div></section>`;
+  <div class="card visual" inert aria-hidden="true">${flowList(false)}</div></section>`;
 }
 function autoTarget() {
   let s = [p.title, p.brief, p.spec?.headline || '', ...(p.spec?.sections || [])].join('\n');

@@ -57,7 +57,7 @@ function stepGuide() {
  <div class="stepList">${manual.steps
    .map((s, i) => {
      const ix = manual.files.findIndex((f) => s.file === f.name);
-     return `<article class="guideStep ${p.done[i] ? 'ok' : i === current ? 'next' : ''}">
+     return `<article class="guideStep card ${p.done[i] ? 'ok' : i === current ? 'next' : ''}">
   <details ${i === current ? 'open' : ''}><summary><span class="stepCircle">${p.done[i] ? ic('check', 16) : two(i + 1)}</span><b>${esc(s.title)}</b>${ic('chevron-right', 15)}</summary>
   <div class="stepBody"><p>${esc(s.action)}</p>
   <small>確認</small><p>${esc(s.check)}</p><div class="stepTools">
@@ -69,15 +69,15 @@ function stepGuide() {
  <div id="handOff">${
    delivered()
      ? receiptBlock()
-     : `<h3>仕上げの依頼</h3>${ticket.status === 'withdrawn' ? '<p>取り戻しました。</p>' : ''}
- ${completed === total ? '' : '<p>すべての手順を確認済みにすると、AIチームに依頼できます。</p>'}
- ${button('survey', 'AIチームに依頼', 'arrow-right', 'primary', completed === total ? '' : 'disabled')}`
+     : `<h3>${stepIcon(5)}仕上げの依頼</h3>${ticket.status === 'withdrawn' ? '<p>取り戻しました。</p>' : ''}
+ ${completed === total ? '<p class="callout">手順がすべて終わりました</p>' : '<p>すべての手順を確認済みにすると、<wbr>AIチームに依頼できます。</p>'}
+ ${button('survey', 'AIチームに依頼' + ic('arrow-right', 18), '', 'primary', completed === total ? '' : 'disabled')}`
  }</div>
  </div><div class="actions guideFoot">${delivered() ? button('receipt', '依頼状況', 'file-text', 'text') : button('backMock', '修正に戻る', 'arrow-left', 'text')}${button('ask:' + Math.max(0, current), 'AIに相談', 'messages-square', 'outline')}</div>`;
 }
 function receiptBlock() {
   const ok = ticket.status === 'sent';
-  return `<div class="ticketInfo"><strong>${ok ? '依頼済み' : '受付を確認できません'}</strong>
+  return `<div class="ticketInfo"><strong>${ic(ok ? 'circle-check' : 'circle-alert', 26)}${ok ? '依頼済み' : '受付を確認できません'}</strong>
  <small>受付番号　${esc(ticket.receipt)}　／　v${esc(ticket.version)}</small>
  <p>${esc(ticket.progress || '確認中')}　${esc(new Date(ticket.at).toLocaleString('ja-JP'))}</p>
  ${button('undo', '取り戻す', 'arrow-left', 'outline')}</div>`;
@@ -102,13 +102,15 @@ function consultation(index, question = '') {
   $('#adviceLog').scrollTop = $('#adviceLog').scrollHeight;
   $('#askText').focus();
 }
+// One icon per choice, in the order of TEAM_OPTIONS.
+const OPTION_ICONS = ['wand-sparkles', 'users', 'shield-check', 'cable', 'ellipsis'];
 function askTeam() {
   const selected = surveyForm || ticket;
   pop(
     'AIチームに依頼',
     `<div class="requestForm">
  <h3 class="rqLead">仕上げたいところ</h3>
- <div class="rqOptions">${TEAM_OPTIONS.map((s, i) => `<label><input type="checkbox" value="${i}" ${selected.preferences?.includes(i) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>
+ <div class="rqOptions">${TEAM_OPTIONS.map((s, i) => `<label>${ic(OPTION_ICONS[i] || 'ellipsis', 24)}<input type="checkbox" value="${i}" ${selected.preferences?.includes(i) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>
  <label class="field">ご希望<textarea id="wishes" rows="3" maxlength="3000" placeholder="例　営業部の5人で共有し、他人の案件は編集不可">${esc(selected.notes || '')}</textarea></label>
  <p id="surveyError" role="alert"></p><div class="actions">${button('close', '戻る', 'arrow-left')}${button('submitRequest', '送信', 'arrow-up', 'primary')}</div></div>`,
     'survey',
@@ -122,22 +124,22 @@ function offlineNotes(source, label, version) {
  <meta http-equiv="Content-Security-Policy" content="default-src 'none';frame-src 'self' data: blob:;script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:;img-src data: blob:;base-uri 'none';form-action 'none'">
  <title>${esc(p.title)}　${artifact}｜ダレデモマスター</title>
  <style>
- *{box-sizing:border-box}body{margin:0;color:#000;font:14px/1.75 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;word-break:auto-phrase}header{border-bottom:1px solid #ccc;background:#fff;display:flex;gap:16px;align-items:center;height:60px;padding:0 24px;flex:none;min-width:0}
- .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;color:#000;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}.brand em{font-style:normal;color:#0055ad}
- h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:15px;font-weight:600;border-left:1px solid #ccc;padding:0 0 0 16px}
- .rev{font-size:13px;white-space:nowrap;color:#626264}.mode{margin-left:auto;color:#626264;display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap}
+ *{box-sizing:border-box}body{margin:0;color:#000;font:14px/1.75 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;word-break:auto-phrase}header{background:#0055ad;display:flex;gap:16px;align-items:center;height:60px;padding:0 24px;flex:none;min-width:0;color:#fff}
+ .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;color:#fff;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}.brand em{font-style:normal;color:#c0e4ff}
+ h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:15px;font-weight:600;border-left:1px solid #57b8ff;padding:0 0 0 16px}
+ .rev{font-size:13px;white-space:nowrap;color:#c0e4ff}.mode{margin-left:auto;color:#c0e4ff;display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap}
  iframe{border:0;display:block;flex:1 1 auto;width:100%;min-height:0;background:#fff}
- button,textarea{font:inherit}button{background:#fff;color:#000;border:1px solid #666;border-radius:8px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:nowrap;transition:border-color .16s,color .16s,background-color .16s}
- button:hover{border-color:#0055ad;color:#0055ad}button:focus-visible,textarea:focus-visible{outline:2px solid #008bf2;outline-offset:2px}#openNote{font-size:14px;flex:none}
- dialog{width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 32px);border:1px solid #333;border-radius:8px;padding:24px;color:#000}dialog::backdrop{background:#f8f8fb}
+ button,textarea{font:inherit}button{background:#fff;color:#0055ad;border:1px solid #0055ad;border-bottom-width:3px;border-radius:10px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:nowrap;transition:border-color .16s,color .16s,background-color .16s}
+ button:hover{border-color:#00234b;color:#00234b}#openNote{border-width:0 0 3px;border-color:#57b8ff}#openNote:hover{border-color:#ffc700}button:active{transform:translateY(2px)}button:focus-visible,textarea:focus-visible{outline:2px solid #008bf2;outline-offset:2px}#openNote{font-size:14px;flex:none}
+ dialog{width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 32px);border:0;border-radius:20px;padding:24px;color:#000}dialog::backdrop{background:#c0e4ff}
  h2{font-size:18px;margin:0}p{margin:12px 0;font-size:14px;line-height:1.75}
- .actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}textarea{border-radius:8px;padding:12px;width:100%;min-height:132px;resize:vertical;color:inherit;font-size:16px;line-height:1.75;border:1px solid #666}
- #dl{background:#0055ad;color:#fff;border-color:#0055ad}#dl:hover{background:#00234b;border-color:#00234b;color:#fff}#msg{color:#0055ad;min-height:24px;margin:4px 0 8px}#hide{font-size:22px;width:44px;height:44px;border:0;line-height:1}
+ .actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}textarea{border-radius:10px;padding:12px;width:100%;min-height:132px;resize:vertical;color:inherit;font-size:16px;line-height:1.75;border:1px solid #666}
+ #dl{background:#0055ad;color:#fff;border:0;border-bottom:4px solid #00234b;border-radius:999px;padding:8px 24px}#dl:hover{background:#00234b;border-color:#008bf2;color:#fff}#msg{color:#0055ad;min-height:24px;margin:4px 0 8px}#hide{font-size:22px;width:44px;height:44px;border:0;line-height:1}
  @media(prefers-reduced-motion:reduce){button{transition:none}}
  @media(max-width:720px){header{height:56px;padding:0 12px;gap:8px}h1{font-size:13px;padding-left:8px}.brand{font-size:17px;gap:4px}.brand svg{width:24px}.rev{display:none}.mode{display:none}#openNote{margin-left:auto;font-size:13px;padding:0 12px}textarea{font-size:16px}}
  @media(max-width:490px){header{height:auto;min-height:56px;flex-wrap:wrap;padding:8px 12px}header h1{order:3;flex-basis:100%;border:none;padding:0;font-size:13px}}@media print{header,dialog{display:none}iframe,body{height:auto;overflow:visible}}
  </style></head><body>
- <header><div class="brand"><svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><path fill="#00234b" d="M2 28 20 19 38 28 20 37Z"/><g stroke="#fff" stroke-width="1.8"><path fill="#0055ad" d="M1 20 20 10 39 20 20 30Z"/><path fill="#008bf2" d="M1 11 20 1 39 11 20 21Z"/></g></svg><strong>ダレデモ<em>マスター</em></strong></div>
+ <header><div class="brand"><svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><path fill="#57b8ff" d="M2 28 20 19 38 28 20 37Z"/><g stroke="#0055ad" stroke-width="1.8"><path fill="#c0e4ff" d="M1 20 20 10 39 20 20 30Z"/><path fill="#fff" d="M1 11 20 1 39 11 20 21Z"/></g></svg><strong>ダレデモ<em>マスター</em></strong></div>
  <h1 title="${esc(p.title)}">${esc(p.title)}</h1><span class="rev">${artifact} v${rev}</span>
  <span class="mode"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"><path d="M12 2Q15 5 20 6V12Q20 18 12 22 4 18 4 12V6Q9 5 12 2ZM8 12L11 15 16 9"/></svg>外部送信なし</span>
  <button id="openNote" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V11M17 4L9 12 8 16 12 15 21 6Q22 5 20 3 19 2 17 4ZM16 5L19 8"/></svg>改善点を伝える</button></header>

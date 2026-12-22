@@ -29,7 +29,7 @@ const settingMeta = new Set(['updatedAt', 'updated_at', 'updatedBy', 'updated_by
 let adminState = { keys: null, settings: null, fixed: [], check: null };
 const when = (t) => (t ? new Date(t > 1e12 ? t : t * 1000).toLocaleString('ja-JP') : '');
 function keysPanel() {
-  return `<div class="linkTop"><h3>APIキー</h3></div><div id="keyRows"><p class="help">読み込み中</p></div>${linkFooter}`;
+  return `<div id="keyRows"><p class="help">読み込み中</p></div>${linkFooter}`;
 }
 function keyRows() {
   const k = adminState.keys || {};
@@ -44,7 +44,7 @@ function keyRows() {
     .join('<hr>');
 }
 function adminPanel() {
-  return `<div class="linkTop"><h3>管理</h3></div><div id="adminForm"><p class="help">読み込み中</p></div>${linkFooter}`;
+  return `<div id="adminForm"><p class="help">読み込み中</p></div>${linkFooter}`;
 }
 // The server's check of the root folder: an error text and/or a list of short warnings.
 function checkNotes() {

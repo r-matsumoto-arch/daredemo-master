@@ -60,17 +60,18 @@ function bar() {
 }
 // Stage 1 (and stages 2–3 until the hearing has produced its documents).
 function startPanel() {
-  return `<section id="left" class="intro"><div class="start">
+  return `<section id="left" class="intro"><div class="hero">
  <h1><label for="brief">やりたいこと</label></h1>
- <p class="lead" id="briefHint">1文で簡潔に入力してください。<wbr>詳しい内容は、<wbr>AIがヒアリングで聞き取ります。</p>
+ <p class="say" id="briefHint">1文で簡潔に入力してください。<wbr>詳しい内容は、<wbr>AIがヒアリングで聞き取ります。</p></div>
+ <div class="card start">
  <textarea id="brief" maxlength="6000" placeholder="例　問い合わせ対応を自動化したい" rows="2" aria-describedby="briefHint">${esc(p.brief)}</textarea>
  <div class="materials"><h2>資料</h2>
  <div id="composer" class="dropbox">
- <button class="dropMain" type="button" data-action="attach">${ic('upload', 28)}<span>ここにファイルをドロップ</span></button>
+ <button class="dropMain" type="button" data-action="attach"><span class="fi">${ic('upload', 24)}</span><span>ここにファイルをドロップ</span></button>
  <div class="fileMethods">${button('attach', 'ファイルを選ぶ', 'paperclip', 'outline')}<div class="driveRow"><input id="driveUrl" type="url" inputmode="url" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="Google ドライブのURL" aria-label="Google ドライブのURL">${tool('driveAdd', 'arrow-right', '追加', 'outline')}</div></div>
  </div>
  <div id="attachments">${filesUI()}</div></div>
- <div class="introGo"><span class="persist" id="saved">${esc(nowStatus)}</span>${go('begin', 'AIとのヒアリングへ')}</div>
+ <div class="introGo"><p class="callout">次は、AIと話すだけ</p>${go('begin', 'AIとのヒアリングへ')}<span class="persist" id="saved">${esc(nowStatus)}</span></div>
  </div></section>`;
 }
 function filesUI() {
@@ -83,10 +84,10 @@ function filesUI() {
 }
 // A stage whose screen needs an earlier step: say what to do first and lead there.
 function prereqBody(n, [text, action, label]) {
-  return `<h2 class="stagetitle">${two(n)}　${STEPS[n - 1]}</h2><p class="lead">${esc(text)}</p><div class="introGo">${go(action, esc(label))}</div>`;
+  return `<div class="hero"><h2 class="stagetitle">${stepIcon(n - 1)}${two(n)}　${STEPS[n - 1]}</h2></div><div class="card start"><p class="lead">${esc(text)}</p><div class="introGo">${go(action, esc(label))}</div></div>`;
 }
 function workflow() {
-  return `<div class="map" id="map"><h2>開発の流れ</h2>${flowList(true)}</div>`;
+  return `<div class="card map" id="map"><h2>開発の流れ</h2>${flowList(true, displayedStage())}</div>`;
 }
 // Revision request box of stage 4.
 function compose(hint) {
@@ -107,9 +108,9 @@ function renderMessages() {
 }
 // Stage 4 before the first build: the hearing documents are ready.
 function buildStart() {
-  return `<div class="scroll section buildStart"><div class="seal">${ic('files', 32)}</div><h2>${esc(p.spec?.headline || p.title)}</h2>
- ${targetChoice()}</div>
- <div class="actions lower">${button('hearing', 'ヒアリング', 'arrow-left')}${go('build', '試作品をつくる')}</div>`;
+  return `<div class="scroll section buildStart"><div class="card"><p class="callout">要件がまとまりました</p><h2>${esc(p.spec?.headline || p.title)}</h2>
+ ${targetChoice()}<div class="introGo">${go('build', '試作品をつくる')}</div></div></div>
+ <div class="actions lower">${button('hearing', 'ヒアリングに戻る', 'arrow-left')}</div>`;
 }
 function leftStage() {
   const count = p.tasks.filter((t) => !t.done).length;
@@ -222,38 +223,33 @@ function googleLinks() {
   if (!list.length) return '';
   return `<div class="googleLinks">${list.map(([k, t]) => `<a class="btn outline" target="_blank" rel="noopener noreferrer" href="${safeURL(h[k])}">${t}${ic('external-link', 14)}</a>`).join('')}</div>`;
 }
+// Version of the prototype on screen: what changed in it, in words. With one version (or after 04,
+// where the latest is fixed) there is nothing to choose, so it is plain text and not a list.
+const versionText = (b, i) => 'v' + (i + 1) + '　' + cut(String(b?.changes || '').replace(/\s+/g, ' ').trim(), 40);
+function versionPick(current) {
+  if (p.builds.length < 2 || stepMode())
+    return `<p class="ver" title="${esc(p.builds[current]?.changes)}">${esc(versionText(p.builds[current], current))}</p>`;
+  return `<select id="versions" aria-label="試作品の版">${p.builds
+    .map((b, i) => `<option value="${i}" ${current === i ? 'selected' : ''}>${esc(versionText(b, i))}</option>`)
+    .reverse()
+    .join('')}</select>`;
+}
 function rightStage() {
   if (homeLayout()) return workflow();
   let tabs = [
-    ['doc', '文書'],
-    ['deck', 'スライド'],
+    ['doc', '文書', 'file-text'],
+    ['deck', 'スライド', 'presentation'],
   ];
-  if (p.builds.length) tabs.unshift(['app', '試作品']);
+  if (p.builds.length) tabs.unshift(['app', '試作品', 'app-window']);
   if (!tabs.some(([k]) => k === view)) view = tabs[0][0];
   const current = buildIndex < 0 ? p.builds.length - 1 : buildIndex;
   if (view === 'deck' && hasDeck()) loadDeck();
-  return `<div class="paneltop"><div class="tabs" role="group" aria-label="表示">${tabs.map(([a, t]) => button('tab:' + a, t, '', view === a ? 'chosen' : '', 'aria-pressed="' + (view === a) + '"')).join('')}</div></div>${
+  return `<div class="sheettabs" role="group" aria-label="表示">${tabs.map(([a, t, i]) => `<button type="button" data-action="tab:${a}" class="${view === a ? 'chosen' : ''}" aria-pressed="${view === a}">${ic(i, 20)}${t}</button>`).join('')}</div>${
     view === 'doc'
         ? `<div class="scroll docpreview">${googleLinks()}${docHTML()}</div>${button('doc', 'Wordで保存', 'download', 'dock')}`
         : view === 'deck'
           ? deckView()
-          : `<div class="apptop"><select id="versions" aria-label="試作バージョン" ${stepMode() ? 'disabled' : ''}>${p.builds
-              .map(
-                (b, j) =>
-                  '<option value="' +
-                  j +
-                  '" ' +
-                  (current === j ? 'selected' : '') +
-                  '>v' +
-                  (j + 1) +
-                  '　' +
-                  esc(b.engine) +
-                  '</option>',
-              )
-              .reverse()
-              .join(
-                '',
-              )}</select><div class="row">${tool('device', smallPreview ? 'monitor' : 'smartphone', '表示幅を変更')}${tool('showApp', 'maximize-2', '大きく表示')}${tool('appDownload', 'download', 'HTMLを保存')}</div></div><div class="frame ${smallPreview ? 'mobileframe' : ''}">${previewFrame('試作画面')}</div>`
+          : `<div class="apptop">${versionPick(current)}<div class="row">${tool('device', smallPreview ? 'monitor' : 'smartphone', '表示幅を変更')}${tool('showApp', 'maximize-2', '大きく表示')}${tool('appDownload', 'download', 'HTMLを保存')}</div></div><div class="frame ${smallPreview ? 'mobileframe' : ''}">${previewFrame('試作画面')}</div>`
   }`;
 }
 function currentBuild() {
@@ -357,8 +353,8 @@ function render() {
   el.innerHTML =
     (home
       ? ''
-      : `<div class="mobiletabs" role="group" aria-label="表示">${button('mobile:chat', STEPS[shown - 1], '', phoneView === 'chat' ? 'chosen' : '', 'aria-pressed="' + (phoneView === 'chat') + '"')}${button('mobile:panel', p.builds.length ? '試作品・資料' : '資料', '', phoneView === 'panel' ? 'chosen' : '', 'aria-pressed="' + (phoneView === 'panel') + '"')}</div>`) +
-    (home ? (need ? `<section id="left" class="intro"><div class="start">${prereqBody(shown, need)}</div></section>` : startPanel()) : leftStage()) +
+      : `<div class="mobiletabs switch" role="group" aria-label="表示"><button type="button" data-action="mobile:chat" class="${phoneView === 'chat' ? 'chosen' : ''}" aria-pressed="${phoneView === 'chat'}">${STEPS[shown - 1]}</button><button type="button" data-action="mobile:panel" class="${phoneView === 'panel' ? 'chosen' : ''}" aria-pressed="${phoneView === 'panel'}">${p.builds.length ? '試作品・資料' : '資料'}</button></div>`) +
+    (home ? (need ? `<section id="left" class="intro">${prereqBody(shown, need)}</section>` : startPanel()) : leftStage()) +
     '<aside id="right"></aside>';
   renderRight();
   renderMessages();
@@ -389,7 +385,7 @@ function drawBusy() {
   let x = document.createElement('div');
   x.id = 'pending';
   x.setAttribute('role', 'status');
-  x.innerHTML = `<div class="pendingcard">${mark()}<b>${esc(busy)}</b><span class="progress"></span></div>`;
+  x.innerHTML = `<div class="pendingcard"><b class="say center">${esc(busy)}</b>${mark()}<span class="progress"></span></div>`;
   document.body.append(x);
 }
 async function run(label, fn) {

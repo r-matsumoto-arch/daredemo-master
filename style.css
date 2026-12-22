@@ -1,12 +1,9 @@
-/* スタジオ（index.html）の画面。色・文字・ボタン・ヘッダーは base.css。
-   影・グロー・グラデーション・半透明は使わない。ボックスは白地＋枠か、濃い色＋白抜き。 */
+/* スタジオ（index.html）の画面。色・文字・ボタン・ヘッダー・飾りは base.css。
+   影・グロー・グラデーション・半透明は使わない。 */
 @font-face {
   font-family: GreatVibes;
   src: url('script.woff2') format('woff2');
   font-display: swap;
-}
-:root {
-  --head: calc(var(--top-h) + 49px);
 }
 body {
   display: flex;
@@ -16,9 +13,20 @@ body {
   flex: none;
 }
 #main {
+  position: relative;
   flex: 1 0 auto;
   width: 100%;
   margin: 0 auto;
+}
+/* 最初の画面とログインの上側に敷く景色（ブランドの印と同じ、重なる板） */
+.home::before,
+.entry::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 420px;
+  background: var(--blue-200) url('scene.svg') center bottom / cover no-repeat;
 }
 .row {
   display: flex;
@@ -90,7 +98,7 @@ p.note[role='alert'] {
   border-color: var(--error);
 }
 .seal {
-  color: var(--primary);
+  color: var(--success);
   margin-bottom: var(--s4);
 }
 .seal svg {
@@ -100,9 +108,10 @@ p.note[role='alert'] {
   display: block;
   position: relative;
   width: 160px;
-  height: 3px;
+  height: 6px;
   overflow: hidden;
-  background: var(--control);
+  border-radius: 3px;
+  background: var(--blue-200);
 }
 .progress::after {
   content: '';
@@ -124,23 +133,23 @@ progress {
   appearance: none;
   display: block;
   width: 100%;
-  height: 6px;
+  height: 12px;
   border: 0;
-  border-radius: 3px;
-  background: var(--control);
+  border-radius: 6px;
+  background: var(--blue-200);
   color: var(--primary);
 }
 progress::-webkit-progress-bar {
-  background: var(--control);
-  border-radius: 3px;
+  background: var(--blue-200);
+  border-radius: 6px;
 }
 progress::-webkit-progress-value {
   background: var(--primary);
-  border-radius: 3px;
+  border-radius: 6px;
 }
 progress::-moz-progress-bar {
   background: var(--primary);
-  border-radius: 3px;
+  border-radius: 6px;
 }
 
 /* ---------- ヘッダーのメニュー ---------- */
@@ -149,11 +158,11 @@ progress::-moz-progress-bar {
 }
 .barnav .btn.outline,
 .barnav .btn.primary {
-  padding: 0 var(--s3);
-  min-height: 40px;
+  padding: 0 var(--s4);
+  min-height: 42px;
 }
 
-/* ---------- 開発の流れ（7工程を番号と線でつなぐ） ---------- */
+/* ---------- 開発の流れ（7工程を色付きのアイコンと点線でつなぐ） ---------- */
 .flow {
   display: grid;
 }
@@ -163,63 +172,88 @@ progress::-moz-progress-bar {
 .flow li:not(:last-child)::after {
   content: '';
   position: absolute;
-  left: 27px;
-  top: 52px;
-  bottom: -8px;
-  width: 1px;
-  background: var(--gray-400);
+  left: 21px;
+  top: 58px;
+  bottom: -6px;
+  border-left: 3px dotted var(--blue-400);
 }
 .flowstep {
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  display: flex;
+  align-items: flex-start;
   gap: var(--s4);
-  align-items: start;
   width: 100%;
-  padding: var(--s3) 0;
+  padding: var(--s2) 0 var(--s4);
   text-align: left;
   color: var(--text);
 }
-.flowstep .no {
-  font-family: Manrope, sans-serif;
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-  color: var(--primary);
-  font-variant-numeric: tabular-nums;
+.flow li:last-child .flowstep {
+  padding-bottom: 0;
 }
 .flowstep .tx {
   display: grid;
-  gap: 2px;
-  padding-top: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.flowstep .tx > span {
+  font-size: 14px;
+  line-height: 1.6;
 }
 .flowstep b {
-  font-size: 18px;
+  font-size: 17px;
   line-height: 1.5;
   text-underline-offset: 0.25em;
   transition: color var(--t);
 }
-.flowstep .tx span {
-  font-size: 15px;
-  line-height: 1.7;
+.flowstep .no {
+  margin-right: var(--s2);
+  font-family: Manrope, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 button.flowstep:hover b {
   color: var(--primary);
   text-decoration: underline;
+}
+/* 「いまここ」の吹き出し。しっぽは左 */
+.here {
+  position: relative;
+  flex: none;
+  align-self: center;
+  margin-right: var(--s1);
+  padding: 2px var(--s3);
+  border-radius: var(--pill);
+  background: var(--yellow-400);
+  font-size: 14px;
+  font-weight: 700;
+}
+.here::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: calc(50% - 6px);
+  border: solid transparent;
+  border-width: 6px 12px 6px 0;
+  border-right-color: var(--yellow-400);
 }
 
 /* ---------- ログイン ---------- */
 #main.entry {
   display: grid;
   align-items: center;
-  max-width: 1200px;
+  max-width: none;
   padding: var(--s7) var(--s6) var(--s8);
+}
+.entry::before {
+  height: 100%;
+  background-size: max(100%, 900px) auto;
 }
 .welcome {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: var(--s8);
   align-items: center;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 .loginCopy h1 {
   font-size: clamp(30px, 3.6vw, 46px);
@@ -228,70 +262,80 @@ button.flowstep:hover b {
 }
 .features {
   display: grid;
-  gap: var(--s3);
+  gap: var(--s4);
   margin-top: var(--s6);
 }
 .features li {
   display: flex;
-  align-items: flex-start;
-  gap: var(--s3);
+  align-items: center;
+  gap: var(--s4);
   font-size: 19px;
+  font-weight: 600;
   line-height: 1.6;
-}
-.features svg {
-  color: var(--primary);
-  margin-top: 2px;
 }
 .loginForm {
   margin-top: var(--s7);
   display: grid;
   gap: var(--s3);
-  justify-items: start;
+  width: fit-content;
+  min-width: min(340px, 100%);
 }
 .loginForm .btn.primary {
-  min-height: 56px;
-  font-size: 17px;
-  padding: 0 var(--s6);
+  min-height: 60px;
+  font-size: 18px;
+  padding: 0 var(--s7);
 }
 .connecting {
   display: grid;
   gap: var(--s3);
   font-size: 15px;
-  color: var(--label);
+  font-weight: 600;
 }
 .welcome .visual {
-  padding-left: var(--s6);
-  border-left: 1px solid var(--line);
+  padding: var(--s5) var(--s6);
 }
 
 /* ---------- 01 資料の登録（最初の画面） ---------- */
 #main.home {
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  gap: var(--s8);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--s5) var(--s6);
   align-items: start;
-  max-width: 1280px;
-  padding: var(--s7) var(--s6) var(--s8);
+  max-width: 1240px;
+  padding: var(--s6) var(--s6) var(--s8);
 }
-.start {
-  max-width: 640px;
+#main.home::before {
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
 }
-.start h1 {
-  font-size: 32px;
+.home #left {
+  display: contents;
 }
-.start h1 label {
+.home .hero {
+  grid-column: 1 / -1;
+}
+.hero {
+  display: flex;
+  align-items: center;
+  gap: var(--s4) var(--s5);
+  flex-wrap: wrap;
+}
+.home .start {
+  padding: var(--s6);
+}
+.hero h1 {
+  font-size: 36px;
+}
+.hero h1 label {
   cursor: text;
 }
-.start .lead {
-  margin-top: var(--s2);
-}
 #brief {
-  margin-top: var(--s4);
   font-size: 18px;
   min-height: 96px;
 }
 .materials {
-  margin-top: var(--s6);
+  margin-top: var(--s5);
 }
 .materials h2 {
   font-size: 20px;
@@ -299,7 +343,7 @@ button.flowstep:hover b {
 }
 .dropbox {
   padding: var(--s4);
-  border: 1px dashed var(--gray-600);
+  border: 2px dashed var(--blue-400);
   border-radius: var(--r);
   background: var(--white);
   transition: border-color var(--t);
@@ -316,16 +360,15 @@ button.flowstep:hover b {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s3);
   width: 100%;
-  padding: var(--s5) var(--s4);
+  padding: var(--s4) var(--s4) var(--s5);
   font-size: 16px;
   font-weight: 600;
   color: var(--text);
   transition: color var(--t);
 }
 .dropMain svg {
-  color: var(--primary);
   transition: transform var(--t);
 }
 .dropMain:hover,
@@ -338,21 +381,24 @@ button.flowstep:hover b {
 }
 .fileMethods {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--s3);
   flex-wrap: wrap;
   padding-top: var(--s4);
-  border-top: 1px dashed var(--line);
+  border-top: 2px dashed var(--blue-200);
+}
+/* ファイルを選ぶ・URL・追加は同じ高さ */
+.fileMethods .btn,
+.fileMethods input#driveUrl {
+  height: 48px;
+  min-height: 48px;
+  padding-block: 0;
 }
 .driveRow {
   display: flex;
   gap: var(--s2);
   flex: 1 1 260px;
   min-width: 0;
-}
-.driveRow input {
-  min-height: 44px;
-  padding-block: var(--s2);
 }
 #attachments:not(:empty) {
   margin-top: var(--s3);
@@ -385,28 +431,28 @@ button.flowstep:hover b {
   text-decoration: underline;
 }
 .introGo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s4);
-  flex-wrap: wrap;
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
   margin-top: var(--s6);
 }
 .introGo .btn.primary {
-  margin-left: auto;
-  min-height: 52px;
-  font-size: 16px;
+  width: min(420px, 100%);
+  min-height: 60px;
+  font-size: 18px;
 }
 .stagetitle {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
   font-size: 26px;
-  margin-bottom: var(--s3);
-}
-#right.base {
-  padding-top: var(--s2);
 }
 .map h2 {
   font-size: 20px;
   margin-bottom: var(--s3);
+}
+.home .map {
+  padding: var(--s5) var(--s6) var(--s6);
 }
 
 /* ---------- 04〜07 作業画面（左: 操作、右: 試作品・文書・スライド） ---------- */
@@ -446,7 +492,8 @@ button.flowstep:hover b {
   scrollbar-color: var(--gray-400) transparent;
 }
 .scroll.section {
-  padding: 0 var(--s2) var(--s5) 0;
+  padding: 0 0 var(--s5);
+  scrollbar-gutter: auto;
 }
 .section h2 {
   font-size: 24px;
@@ -471,6 +518,15 @@ button.flowstep:hover b {
 .lower.actions {
   display: flex;
 }
+/* 行の端にある文字だけのボタンは、文字の端を本文の端にそろえる */
+.guideFoot > .btn:first-child,
+.lower.actions > .btn:first-child,
+.footrow .row > .btn:first-child {
+  margin-left: calc(var(--s3) * -1);
+}
+.guideHead .actions > .btn:last-child {
+  margin-right: calc(var(--s3) * -1);
+}
 .revisionTitle {
   display: flex;
   align-items: baseline;
@@ -484,7 +540,7 @@ button.flowstep:hover b {
   font-family: Manrope, sans-serif;
   font-size: 16px;
   font-weight: 700;
-  color: var(--label);
+  color: var(--primary);
 }
 .chatlog {
   padding: var(--s3) var(--s2) var(--s3) 0;
@@ -505,7 +561,7 @@ button.flowstep:hover b {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  margin-bottom: var(--s2);
+  margin-bottom: var(--s3);
   font-size: 14px;
   font-weight: 700;
 }
@@ -514,10 +570,30 @@ button.flowstep:hover b {
   height: 22px;
 }
 .bubble {
+  position: relative;
+  width: fit-content;
+  max-width: 92%;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--blue-200);
+  border-radius: var(--s4);
+  background: var(--white);
   font-size: 16px;
-  line-height: 1.85;
+  line-height: 1.8;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+/* 吹き出しのしっぽ: AI は上の名前へ、自分は右下へ */
+.bubble::before {
+  content: '';
+  position: absolute;
+  left: 22px;
+  top: -7px;
+  width: 12px;
+  height: 12px;
+  border: solid var(--blue-200);
+  border-width: 1px 0 0 1px;
+  background: var(--white);
+  transform: rotate(45deg);
 }
 .user {
   display: flex;
@@ -525,11 +601,18 @@ button.flowstep:hover b {
 }
 .user .bubble {
   max-width: 88%;
-  padding: var(--s3) var(--s4);
-  border-radius: var(--r);
+  border-color: var(--primary);
   background: var(--primary);
   color: var(--white);
   font-size: 15px;
+}
+.user .bubble::before {
+  left: auto;
+  right: 22px;
+  top: auto;
+  bottom: -5px;
+  border: 0;
+  background: var(--primary);
 }
 .modelRow {
   display: flex;
@@ -546,21 +629,23 @@ button.flowstep:hover b {
   max-height: 30vh;
 }
 .btn.iconbtn.primary {
-  width: 48px;
-  min-height: 48px;
+  width: 52px;
+  min-height: 52px;
   padding: 0;
 }
 .footrow .row {
   gap: 0;
 }
 .buildStart h2 {
+  margin: var(--s4) 0 var(--s5);
   font-size: 24px;
-  margin-bottom: var(--s5);
+  text-align: center;
 }
 .targetChoice {
   display: grid;
   gap: var(--s2);
-  max-width: 440px;
+  max-width: 420px;
+  margin: 0 auto;
   font-weight: 600;
 }
 .tasks {
@@ -598,8 +683,10 @@ button.flowstep:hover b {
   width: 100%;
   min-height: 56px;
   padding: 0 var(--s4);
-  border-color: var(--line);
+  border: 1px solid var(--primary);
+  border-bottom-width: 3px;
   background: var(--white);
+  color: var(--primary);
   text-align: left;
 }
 .btn.export > span {
@@ -614,7 +701,8 @@ button.flowstep:hover b {
   color: var(--label);
 }
 .btn.export:hover {
-  border-color: var(--primary);
+  border-color: var(--blue-1200);
+  color: var(--blue-1200);
   text-decoration-line: none;
 }
 .googleLinks {
@@ -623,8 +711,11 @@ button.flowstep:hover b {
   flex-wrap: wrap;
   margin: 0 0 var(--s4);
 }
-.prereq .introGo .btn.primary {
-  margin-left: 0;
+.prereq .card {
+  margin-top: var(--s5);
+}
+.prereq .introGo {
+  margin-top: var(--s4);
 }
 
 /* 作業手順書（05〜07） */
@@ -643,8 +734,9 @@ button.flowstep:hover b {
 }
 .guideHead .actions > span {
   font-family: Manrope, sans-serif;
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 700;
+  color: var(--primary);
 }
 .guideLead {
   margin: var(--s4) 0;
@@ -652,14 +744,14 @@ button.flowstep:hover b {
 .attachmentList {
   display: grid;
   margin: var(--s3) 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--blue-200);
 }
 .attachmentList > div {
   display: flex;
   align-items: center;
   gap: var(--s2);
   min-height: 52px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--blue-200);
 }
 .attachmentList b {
   flex: 1;
@@ -682,17 +774,22 @@ button.flowstep:hover b {
   gap: var(--s1);
 }
 .stepList {
+  display: grid;
+  gap: var(--s3);
   margin-top: var(--s5);
-  border-top: 1px solid var(--line);
 }
 .guideStep {
-  border-bottom: 1px solid var(--line);
+  padding: 0 var(--s4);
+  border-radius: var(--s4);
+}
+.guideStep.next {
+  border: 2px solid var(--primary);
 }
 .guideStep summary {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  min-height: 56px;
+  min-height: 60px;
   padding: var(--s2) 0;
   list-style: none;
   cursor: pointer;
@@ -720,15 +817,21 @@ button.flowstep:hover b {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
+  width: 36px;
+  height: 36px;
   flex: none;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--white);
   font-family: Manrope, sans-serif;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--primary);
+}
+.guideStep.ok .stepCircle {
+  background: var(--success);
 }
 .stepBody {
-  padding: 0 0 var(--s5) 44px;
+  padding: 0 0 var(--s4) 48px;
 }
 .stepBody small {
   display: block;
@@ -754,41 +857,56 @@ button.flowstep:hover b {
 }
 #handOff {
   display: grid;
-  gap: var(--s3);
-  justify-items: start;
+  gap: var(--s4);
+  justify-items: center;
   margin-top: var(--s6);
+  text-align: center;
 }
 #handOff h3 {
-  font-size: 20px;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  justify-self: start;
   margin: 0;
+  font-size: 20px;
 }
 #handOff p {
   margin: 0;
 }
+#handOff > .btn.primary {
+  width: min(420px, 100%);
+  min-height: 60px;
+  font-size: 18px;
+}
 .guideFoot {
   flex: none;
   padding-top: var(--s3);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--blue-200);
 }
 .ticketInfo {
   display: grid;
   gap: var(--s2);
   justify-items: start;
   width: 100%;
-  padding: var(--s4) var(--s5);
-  border: 1px solid var(--gray-800);
-  border-radius: var(--r);
-  background: var(--white);
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  background: var(--primary);
+  color: var(--white);
   text-align: left;
 }
 .ticketInfo strong {
-  font-size: 18px;
-}
-.ticketInfo small {
-  color: var(--label);
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 20px;
 }
 .ticketInfo p {
   margin: 0;
+}
+.ticketInfo .btn.outline {
+  margin-top: var(--s2);
+  border-color: var(--blue-400);
+  border-width: 0 0 3px;
 }
 
 /* 右側: 試作品・文書・スライド */
@@ -798,42 +916,9 @@ button.flowstep:hover b {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
+  border: 1px solid var(--blue-200);
+  border-radius: var(--r-lg);
   background: var(--white);
-}
-.paneltop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-  flex: none;
-  padding: var(--s3) var(--s4);
-  border-bottom: 1px solid var(--line);
-}
-.tabs {
-  display: inline-flex;
-  min-width: 0;
-  overflow-x: auto;
-  border: 1px solid var(--gray-600);
-  border-radius: var(--r);
-}
-.tabs .btn,
-.mobiletabs .btn {
-  min-height: 40px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-radius: 0;
-}
-.tabs .btn + .btn,
-.mobiletabs .btn + .btn {
-  border-left: 1px solid var(--gray-600);
-}
-.tabs .btn.chosen,
-.mobiletabs .btn.chosen {
-  background: var(--primary);
-  color: var(--white);
-  text-decoration-line: none;
 }
 .apptop {
   display: flex;
@@ -846,10 +931,19 @@ button.flowstep:hover b {
 .apptop select {
   width: auto;
   min-width: 0;
-  max-width: 280px;
-  min-height: 40px;
+  max-width: 420px;
+  min-height: 44px;
   padding: var(--s1) var(--s3);
   font-size: 15px;
+}
+.ver {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
 }
 .apptop .row {
   flex: none;
@@ -876,10 +970,15 @@ button.flowstep:hover b {
 }
 .docpreview {
   padding: var(--s5) var(--s6);
+  background: var(--blue-50);
 }
 .paper {
   max-width: 760px;
   margin: 0 auto;
+  padding: var(--s6);
+  border: 1px solid var(--blue-200);
+  border-radius: var(--r);
+  background: var(--white);
   overflow-wrap: anywhere;
 }
 .kicker {
@@ -909,11 +1008,13 @@ button.flowstep:hover b {
   flex-direction: column;
   gap: var(--s4);
   padding: var(--s4);
+  background: var(--blue-50);
 }
 .slidebox {
   container-type: inline-size;
   flex: none;
-  border: 1px solid var(--line);
+  border: 1px solid var(--blue-200);
+  background: var(--white);
 }
 .slidebox.shot {
   aspect-ratio: 16 / 9;
@@ -934,9 +1035,12 @@ button.flowstep:hover b {
 .btn.dock {
   flex: none;
   width: 100%;
-  min-height: 52px;
+  min-height: 56px;
+  border: 0;
+  border-top: 1px solid var(--blue-200);
   border-radius: 0;
-  border-top: 1px solid var(--line);
+  background: var(--white);
+  color: var(--primary);
 }
 .suggestEdit {
   display: none;
@@ -948,17 +1052,14 @@ dialog {
   max-width: none;
   max-height: calc(100dvh - 32px);
   padding: 0;
-  border: 1px solid var(--gray-800);
-  border-radius: var(--r);
+  border: 0;
+  border-radius: var(--r-lg);
   background: var(--white);
   color: var(--text);
 }
 dialog[open] {
   display: flex;
   flex-direction: column;
-}
-dialog::backdrop {
-  background: var(--bg);
 }
 dialog.wide,
 dialog.deskMode {
@@ -970,8 +1071,18 @@ dialog.deskMode {
   justify-content: space-between;
   gap: var(--s3);
   flex: none;
-  padding: var(--s3) var(--s3) var(--s3) var(--s5);
-  border-bottom: 1px solid var(--line);
+  padding: var(--s2) var(--s3) var(--s2) var(--s5);
+  background: var(--primary);
+  color: var(--white);
+}
+.modalhead .btn {
+  color: var(--white);
+}
+.modalhead .btn:hover {
+  border-color: var(--white);
+}
+.modalhead :focus-visible {
+  outline-color: var(--yellow-400);
 }
 .modalhead h2 {
   font-size: 20px;
@@ -1024,7 +1135,6 @@ dialog.deskMode {
   z-index: 100;
   display: grid;
   place-items: center;
-  background: var(--white);
 }
 .pendingcard {
   display: grid;
@@ -1034,8 +1144,18 @@ dialog.deskMode {
   text-align: center;
 }
 .pendingcard .mark {
-  width: 48px;
-  height: 48px;
+  width: 72px;
+  height: 72px;
+  margin-top: var(--s2);
+  animation: bob 1.2s ease-in-out infinite;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.pendingcard .progress {
+  background: var(--white);
 }
 .pendingcard b {
   font-size: 18px;
@@ -1179,17 +1299,44 @@ pre.sourceCode {
 }
 .rqOptions {
   display: grid;
-  gap: var(--s1);
+  gap: var(--s2);
 }
 .rqOptions label {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--s3);
-  padding: var(--s2) 0;
+  min-height: 56px;
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--blue-400);
+  border-radius: var(--r);
+  line-height: 1.6;
   cursor: pointer;
+  transition: border-color var(--t), background-color var(--t), color var(--t);
+}
+.rqOptions label > svg {
+  color: var(--primary);
+}
+.rqOptions label > span {
+  flex: 1;
+}
+.rqOptions label:hover {
+  border-color: var(--primary);
+}
+.rqOptions label:has(:checked) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--white);
+}
+.rqOptions label:has(:checked) > svg {
+  color: var(--white);
+}
+.rqOptions label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 .rqOptions input {
-  margin-top: 4px;
+  order: 2;
+  accent-color: var(--blue-1200);
 }
 .requestForm .actions {
   margin-top: var(--s5);
@@ -1197,28 +1344,7 @@ pre.sourceCode {
 
 /* 設定・APIキー */
 .linkTabs {
-  display: flex;
-  gap: var(--s4);
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--line);
-}
-.linkTabs button {
-  min-height: 48px;
-  padding: 0 var(--s1);
-  border-bottom: 3px solid transparent;
-  font-weight: 600;
-  color: var(--label);
-  transition: color var(--t), border-color var(--t);
-}
-.linkTabs button:hover {
-  color: var(--primary);
-  border-bottom-color: var(--blue-400);
-}
-.linkTabs button.currentLink {
-  color: var(--primary);
-  border-bottom-color: var(--primary);
+  margin: calc(var(--s5) * -1) calc(var(--s5) * -1) 0;
 }
 .linkPanel {
   padding-top: var(--s5);
@@ -1292,7 +1418,7 @@ pre.sourceCode {
 .deskItems,
 #deskDetail {
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--blue-200);
   border-radius: var(--r);
   background: var(--white);
 }
@@ -1511,35 +1637,25 @@ dialog.congrat .modalbody {
 /* ---------- 画面幅 ---------- */
 @media (max-width: 1100px) {
   #main.home {
-    gap: var(--s7);
+    gap: var(--s5);
   }
   .welcome {
     gap: var(--s7);
   }
 }
 @media (max-width: 900px) {
-  :root {
-    --head: calc(var(--top-h) + 49px);
-  }
   #main.entry,
   #main.home {
-    padding: var(--s6) var(--s4) var(--s7);
+    padding: var(--s5) var(--s4) var(--s7);
   }
   .welcome,
   #main.home {
     grid-template-columns: minmax(0, 1fr);
   }
-  .welcome .visual {
-    padding: var(--s5) 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-  #right.base {
-    padding-top: var(--s5);
-    border-top: 1px solid var(--line);
-  }
-  .start {
-    max-width: none;
+  .welcome .visual,
+  .home .start,
+  .home .map {
+    padding: var(--s4);
   }
   #main.work {
     display: flex;
@@ -1551,13 +1667,6 @@ dialog.congrat .modalbody {
   .mobiletabs {
     display: flex;
     flex: none;
-    border: 1px solid var(--gray-600);
-    border-radius: var(--r);
-    overflow: hidden;
-  }
-  .mobiletabs .btn {
-    flex: 1;
-    min-width: 0;
   }
   .work.mobile-chat #right,
   .work.mobile-panel #left {
@@ -1585,8 +1694,8 @@ dialog.congrat .modalbody {
   }
 }
 @media (max-width: 720px) {
-  :root {
-    --head: calc(var(--top-h) + 45px);
+  .fileMethods > .btn {
+    flex: 1 1 100%;
   }
   .barnav .btn > span {
     display: none;
@@ -1595,8 +1704,8 @@ dialog.congrat .modalbody {
     width: 44px;
     padding: 0;
   }
-  .start h1 {
-    font-size: 26px;
+  .hero h1 {
+    font-size: 28px;
   }
   .stagetitle {
     font-size: 22px;
@@ -1607,23 +1716,15 @@ dialog.congrat .modalbody {
   .features li {
     font-size: 17px;
   }
-  .flowstep {
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: var(--s3);
-  }
-  .flowstep .no {
-    font-size: 24px;
-  }
-  .flow li:not(:last-child)::after {
-    left: 21px;
-    top: 46px;
-  }
-  .flowstep b {
-    font-size: 17px;
-  }
-  .introGo .btn.primary {
+  .loginForm {
     width: 100%;
-    margin-left: 0;
+  }
+  .linkTabs {
+    margin: calc(var(--s4) * -1) calc(var(--s4) * -1) 0;
+  }
+  .docpreview,
+  .paper {
+    padding: var(--s4);
   }
   .footrow {
     gap: var(--s2);

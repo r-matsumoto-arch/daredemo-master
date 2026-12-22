@@ -8,14 +8,19 @@ const STEP_NOTES = [
   'セキュリティやデザインをAIチームへ依頼',
   'AIチームから連絡が届く',
 ];
+// Icon and color of each stage. The color shows the kind of work: talk (blue), make and try (yellow), ask (green).
+const STEP_ICONS = ['folder-open', 'mic', 'file-text', 'app-window', 'list-checks', 'send', 'circle-check'];
+const STEP_KIND = ['', '', '', 'make', 'make', 'ask', 'ask'];
+const stepIcon = (i, px = 22) => `<span class="fi ${STEP_KIND[i]}">${ic(STEP_ICONS[i], px)}</span>`;
 function mark() {
   return '<svg class="mark" width="30" height="30" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="#00234B" d="M2 27 19 18.3Q20 17.8 21 18.3L38 27 21 35.8Q20 36.3 19 35.8Z"/><path d="M2 19 19 10.4Q20 9.9 21 10.4L38 19 21 27.8Q20 28.3 19 27.8Z" fill="#0055AD" stroke="white" stroke-width="1.7"/><path d="M2 11 19 2.4Q20 1.9 21 2.4L38 11 21 19.8Q20 20.3 19 19.8Z" fill="#008BF2" stroke="white" stroke-width="1.7"/></svg>';
 }
-// The seven stages as a flat, numbered flow joined by a line. clickable: each stage opens its screen.
-function flowList(clickable = true) {
+// The seven stages as a list joined by a dotted line. clickable: each stage opens its screen.
+// now: the project's own stage (1–7) gets the "いまここ" bubble.
+function flowList(clickable = true, now = 0) {
   const tag = clickable ? 'button' : 'div';
   return `<ol class="flow" aria-label="開発の流れ">${STEPS.map(
     (s, i) =>
-      `<li><${tag} ${clickable ? `type="button" data-action="stage:${i + 1}"` : ''} class="flowstep"><span class="no">${String(i + 1).padStart(2, '0')}</span><span class="tx"><b>${s}</b><span>${STEP_NOTES[i]}</span></span></${tag}></li>`,
+      `<li><${tag} ${clickable ? `type="button" data-action="stage:${i + 1}"` : ''} class="flowstep">${stepIcon(i)}<span class="tx"><b><span class="no">${String(i + 1).padStart(2, '0')}</span>${s}</b><span>${STEP_NOTES[i]}</span></span>${now === i + 1 ? '<span class="here">いまここ</span>' : ''}</${tag}></li>`,
   ).join('')}</ol>`;
 }

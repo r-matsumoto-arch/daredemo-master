@@ -7,10 +7,10 @@
 <meta name="referrer" content="no-referrer">
 <title>ヒアリング｜ダレデモマスター</title>
 <meta name="robots" content="noindex">
-<meta name="color-scheme" content="light"><meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#0055ad">
 <link rel="icon" href="../master.svg?v=c42d49e1b0" type="image/svg+xml">
-<link rel="stylesheet" href="../base.css?v=f943cd478b">
-<link rel="stylesheet" href="styles.css?v=9040d039a4">
+<link rel="stylesheet" href="../base.css?v=bee18f3575">
+<link rel="stylesheet" href="styles.css?v=7cf9aa5e80">
 </head>
 <body>
 <header class="appbar top">
@@ -40,15 +40,15 @@
   <section class="chat" aria-label="ヒアリング">
     <div class="msgs" id="msgs" aria-live="polite">
       <div class="welcome" id="welcome">
-        <h1>話すだけで、<wbr>要件定義書と<wbr>説明資料ができます</h1>
+        <h1 class="say center">話すだけで、<wbr>要件定義書と<wbr>説明資料ができます</h1>
         <ol class="steps">
-          <li><span class="no">01</span><span>困っていること・<wbr>やりたいことを話す</span></li>
-          <li><span class="no">02</span><span>AIが質問しながら整理し、<wbr>資料の下書きが育つ</span></li>
-          <li><span class="no">03</span><span>会話を終えると、<wbr>要件定義書と<wbr>スライドができる</span></li>
+          <li><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></span><span>困っていること・<wbr>やりたいことを話す</span></li>
+          <li><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><path d="M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1"/></svg></span><span>AIが質問しながら整理し、<wbr>資料の下書きが育つ</span></li>
+          <li><span class="fi"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span>会話を終えると、<wbr>要件定義書と<wbr>スライドができる</span></li>
         </ol>
-        <div class="mode" id="modeSeg" role="group" aria-label="使う場面">
-          <button type="button" class="on" data-mode="face" aria-pressed="true">対面</button>
-          <button type="button" data-mode="meet" aria-pressed="false">Google Meet</button>
+        <div class="switch mode" id="modeSeg" role="group" aria-label="使う場面">
+          <button type="button" class="on" data-mode="face" aria-pressed="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>対面</button>
+          <button type="button" data-mode="meet" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>Google Meet</button>
         </div>
         <div class="guide" id="meetGuide" hidden>
           <ol>
@@ -80,7 +80,7 @@
 
   <section class="docs" aria-label="資料">
     <div class="dhead">
-      <div class="seg" role="tablist"><button type="button" class="on" data-view="slides" role="tab">スライド</button><button type="button" data-view="doc" role="tab">ドキュメント</button></div>
+      <div class="seg sheettabs" role="tablist"><button type="button" class="on" data-view="slides" role="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/></svg>スライド</button><button type="button" data-view="doc" role="tab"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>ドキュメント</button></div>
       <div class="opens">
         <a class="open" id="openSlides" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Googleスライド<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
         <a class="open" id="openDoc" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Googleドキュメント<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>

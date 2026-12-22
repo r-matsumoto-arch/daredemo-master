@@ -19,10 +19,10 @@ function settings(tab = '', message = '') {
   linkPage = tab;
   pop(
     '設定',
-    `<div class="linkTabs">${Object.entries(adminTabs)
+    `<div class="linkTabs sheettabs">${Object.entries(adminTabs)
       .map(
         ([id, title]) =>
-          `<button type="button" class="${id === tab ? 'currentLink' : ''}" data-link="tab:${id}" aria-pressed="${id === tab}">${esc(title)}</button>`,
+          `<button type="button" class="${id === tab ? 'currentLink' : ''}" data-link="tab:${id}" aria-pressed="${id === tab}">${ic(id === 'keys' ? 'key-round' : 'settings-2', 20)}${esc(title)}</button>`,
       )
       .join('')}</div><section class="linkPanel">${tab === 'keys' ? keysPanel() : adminPanel()}</section>`,
     'settings',
