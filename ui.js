@@ -167,23 +167,45 @@ const deckName = (k = 'deck') => (k === 'asis' ? '現在の業務フロー' : ha
 // Only page images from Google's image host go into <img> (the page's CSP allows that host only).
 const shotURL = (u) => (/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.googleusercontent\.com\//i.test(String(u || '')) ? esc(u) : '');
 const deckKey = (k) => p.id + ' ' + (p.hearing?.[DECKS[k].link] || '');
-const deckOf = (k) => (decks[k]?.key === deckKey(k) ? decks[k] : { state: '', thumbs: [] });
+const deckOf = (k) => {
+  const d = decks[deckKey(k)];
+  return d && !(d.until < Date.now()) ? d : { state: '', thumbs: [] };
+};
+// Take the server's answer. The images are fetched here and now, so that the tab opens with them.
+function takePages(mine, r) {
+  const list = (Array.isArray(r?.thumbs) ? r.thumbs : []).slice(0, 60).map((u) => (shotURL(u) ? String(u) : ''));
+  if (list.length) {
+    mine.thumbs = list;
+    if (r.left > 0) mine.until = Date.now() + r.left;
+    mine.images = list.filter(Boolean).map((u) => {
+      const img = new Image();
+      img.referrerPolicy = 'no-referrer';
+      img.src = u;
+      return img;
+    });
+  }
+  mine.state = mine.thumbs.length ? 'done' : 'error';
+  if (mine.state === 'error') mine.until = Date.now() + 15000; // the tab may be tried again
+}
 async function loadDeck(k) {
   if (!p.id || !hasDeck(k) || deckOf(k).state) return;
-  const mine = { key: deckKey(k), state: 'loading', thumbs: [], at: Date.now() };
-  decks[k] = mine;
+  const id = p.id,
+    key = deckKey(k),
+    mine = { state: 'loading', thumbs: [], at: Date.now() };
+  decks[key] = mine;
   // Google limits page images per minute for everyone together: pages still missing are asked for again.
   for (let n = 0; n < 6; n++) {
-    if (n) await sleep(15000);
-    if (deckOf(k) !== mine) return;
+    if (n) {
+      await sleep(15000);
+      if (decks[key] !== mine) return;
+      if (p.id !== id) return void delete decks[key];
+    }
     let r = null;
     try {
-      r = await call('slides.thumbs', { id: p.id, deck: DECKS[k].kind });
+      r = await call('slides.thumbs', { id, deck: DECKS[k].kind });
     } catch {}
-    if (decks[k] !== mine) return;
-    const list = (Array.isArray(r?.thumbs) ? r.thumbs : []).slice(0, 60).map((u) => (shotURL(u) ? String(u) : ''));
-    if (list.length) mine.thumbs = list;
-    mine.state = mine.thumbs.length ? 'done' : 'error';
+    if (decks[key] !== mine) return;
+    takePages(mine, r);
     if (view === k && deckOf(k) === mine) renderRight();
     if (!r?.more) return;
   }
@@ -191,7 +213,7 @@ async function loadDeck(k) {
 // Page images stop loading about 30 minutes after they were made: get new ones.
 function renewDeck(k) {
   if (!deckOf(k).at || Date.now() - deckOf(k).at < 300000) return;
-  delete decks[k];
+  delete decks[deckKey(k)];
   loadDeck(k);
 }
 // Pages of a slides tab: the Google slide images, or the HTML slides of an older project.
@@ -203,7 +225,12 @@ function deckView(k) {
     ? (u, i) =>
         `<div class="slidebox shot">${shotURL(u) ? `<img src="${shotURL(u)}" alt="${deckName(k)} ${i + 1}枚目" referrerpolicy="no-referrer">` : ''}</div>`
     : (l, i) => `<div class="slidebox">${sheetHTML(l, i)}</div>`;
-  const wait = deckOf(k).state === 'loading' ? '<p class="deckwait" role="status">スライドを読み込んでいます</p>' : '';
+  const state = deckOf(k).state;
+  const wait = !hasDeck(k)
+    ? ''
+    : state === 'error'
+      ? '<p class="deckwait">画像を読み込めませんでした。<wbr>上のボタンから、Googleスライドで開けます。</p>'
+      : '<div class="slidebox shot waiting"><p role="status">スライドを読み込んでいます</p></div>' + '<div class="slidebox shot waiting"></div>'.repeat(2);
   return `<div class="scroll slidezone">${googleLinks([DECKS[k].link, 'Googleスライドを開く'])}${list.map(pageHTML).join('') || wait}</div>${list.length ? button(k === 'asis' ? 'asisPdf' : 'slides', hasDeck(k) ? 'PDFで保存' : 'HTMLで保存', 'download', 'dock') : ''}`;
 }
 // The page being read (1, 2, …): the first one whose lower half is still on screen.
@@ -254,7 +281,8 @@ function rightStage() {
   if (p.builds.length) tabs.unshift(['app', '試作品', 'app-window']);
   if (!tabs.some(([k]) => k === view)) view = tabs[0][0];
   const current = buildIndex < 0 ? p.builds.length - 1 : buildIndex;
-  if (DECKS[view]) loadDeck(view);
+  // Both decks are fetched as soon as their tabs are there: the open one first.
+  for (const k of Object.keys(DECKS).sort((a, b) => (b === view) - (a === view))) loadDeck(k);
   return `<div class="sheettabs" role="group" aria-label="表示">${tabs.map(([a, t, i]) => `<button type="button" data-action="tab:${a}" class="${view === a ? 'chosen' : ''}" aria-pressed="${view === a}">${ic(i, 20)}<span>${t}</span></button>`).join('')}</div>${
     view === 'doc'
         ? `<div class="scroll docpreview">${googleLinks(['docUrl', 'Googleドキュメントを開く'], ['sheetUrl', '会話ログを開く'])}${docHTML()}</div>${button('doc', 'Wordで保存', 'download', 'dock')}`
@@ -586,13 +614,32 @@ function toBuild() {
 function installResult(kind, out, extra = {}) {
   if (['kit', 'rework'].includes(kind)) installBatch(out, extra);
 }
-const fetchProject = (id) => Promise.all([readProject(id), call('team.status', { id })]);
+// Everything a project's screen needs, in one call. One that is about to be opened (the pointer rests on its
+// row in 履歴) is asked for ahead of time and used once, if it is still fresh.
+let ahead = { id: '', at: 0, data: null };
+const fetchProject = (id) => call('projects.open', { id });
+function fetchAhead(id) {
+  if (id === p.id || (ahead.id === id && Date.now() - ahead.at < 20000)) return;
+  ahead = { id, at: Date.now(), data: fetchProject(id) };
+  ahead.data.catch(() => {});
+}
+function takeAhead(id) {
+  const a = ahead;
+  ahead = { id: '', at: 0, data: null };
+  return a.id === id && Date.now() - a.at < 20000 ? a.data : fetchProject(id);
+}
 async function openProject(id, wantBuild = false, fetched = null) {
-  if (dirty) await save();
-  const [data, request] = await (fetched || fetchProject(id));
+  // A save now would make a copy fetched before it old.
+  if (dirty) {
+    await save();
+    ahead = { id: '', at: 0, data: null };
+  }
+  const { project: data, request, decks: known } = (await (fetched || takeAhead(id))) || {};
   if (!data) throw Error('案件が見つかりません。');
   p = { ...newProject(), ...data, ai: true };
   savedShape = shape(data);
+  for (const k of Object.keys(DECKS))
+    if (known?.[DECKS[k].kind]?.left > 60000 && hasDeck(k) && !deckOf(k).state) takePages((decks[deckKey(k)] = { thumbs: [], at: Date.now() }), known[DECKS[k].kind]);
   ticket = ticketOf(request);
   surveyForm = null;
   inputCache = '';
@@ -1014,6 +1061,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 });
+let restTimer = 0;
+document.addEventListener('pointerover', (e) => {
+  const row = e.target.closest?.('.rec [data-action^="open:"]');
+  clearTimeout(restTimer);
+  if (row && !busy) restTimer = setTimeout(() => fetchAhead(row.dataset.action.split(':')[1]), 120);
+});
 document.addEventListener('input', (e) => {
   let f = e.target;
   if (f.matches?.('textarea')) grow(f);
@@ -1131,6 +1184,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && dialog.open && !busy) return close();
   if (e.key === 'Enter' && t.id === 'task') act('addTask');
   if (e.key === 'Enter' && t.id === 'rename') act('renameDone');
+  if (e.key === 'Enter' && t.id === 'adminName') act('adminAdd');
   if (e.key === 'Enter' && t.id === 'driveUrl') {
     e.preventDefault();
     act('driveAdd');
@@ -1164,6 +1218,16 @@ document.addEventListener('visibilitychange', () => {
 });
 // Start-up: connect the bridge (signed-in Google account), then one init call.
 const PROJECT_ID = /^p[A-Za-z0-9]{16,32}$/;
+// The project opened last in this browser. The account is not known yet, so only if one account has used it.
+function onlyLast() {
+  try {
+    const found = Object.keys(localStorage).filter((k) => /^dm:[a-z0-9]+:last$/.test(k));
+    const id = found.length === 1 ? localStorage.getItem(found[0]) : '';
+    return PROJECT_ID.test(id || '') ? id : '';
+  } catch {
+    return '';
+  }
+}
 async function boot() {
   // Never run inside someone else's frame (the bridge answers only to this page's own origin anyway).
   if (window.top !== window.self) return lockedScreen('framed');
@@ -1175,15 +1239,15 @@ async function boot() {
     id = asked,
     fetched = null;
   try {
-    const me = await Bridge.connect();
-    // The project to open is read together with the start-up data: the screen appears once, complete.
+    // The start-up data and the project to open come with the connection: the screen appears once, complete.
+    const me = await Bridge.connect({ id: id || onlyLast() });
     storePrefix = userPrefix(String(me?.email || ''));
     if (!id && PROJECT_ID.test(getLocal('last'))) id = getLocal('last');
     if (id) {
-      fetched = fetchProject(id);
+      fetched = me.boot?.id === id ? Promise.resolve(me.boot.open) : fetchProject(id);
       fetched.catch(() => {});
     }
-    r = await call('init');
+    r = me.boot?.init || (await call('init'));
   } catch (e) {
     return lockedScreen(
       e.code === 'DENIED' ? 'denied' : e.code === 'NOURL' ? 'nourl' : e.code === 'ORIGIN' ? 'origin' : e.code === 'AUTH' ? 'denied' : 'login',
@@ -1203,6 +1267,11 @@ async function boot() {
   if (words(config.team?.statuses)) TEAM_STATUSES.splice(0, TEAM_STATUSES.length, ...config.team.statuses);
   storePrefix = userPrefix(config.email);
   remember(r.projects || []);
+  // Admins: the settings and the requests are there before their screens are opened.
+  if (config.admin && r.desk) {
+    takeView(r.desk.view);
+    takeInbox(r.desk.requests);
+  }
   p = newProject();
   savedShape = '';
   if (!id) render();

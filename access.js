@@ -118,7 +118,7 @@ const dueOf = (x) => x.at + REPLY_DAYS * 86400000;
 const late = (x) => x.status !== TEAM_STATUSES.at(-1) && Date.now() > dueOf(x);
 const day = (t) => new Date(t).toLocaleDateString('ja-JP');
 // Filters of the list, by number: 0 all, 1–3 the statuses, 4 past the reply date.
-let desk = { filter: 0, query: '', wait: false, error: '' };
+let desk = { filter: 0, query: '', name: '', wait: false, error: '' };
 const deskFilters = () => [
   ['すべて', () => true],
   ...TEAM_STATUSES.map((t) => [t, (x) => x.status === t]),
@@ -133,20 +133,35 @@ async function openInbox(receipt) {
   if (!config.admin) throw Error('管理者のみ利用できます。');
   close();
   page = 'desk';
-  desk = { filter: 0, query: '', wait: true, error: '' };
+  desk = { filter: 0, query: '', name: '', wait: true, error: '' };
   render();
   window.scrollTo(0, 0);
+  // The last known list is on screen at once; the server is asked behind it.
+  const show = () => {
+    const at = receipt && inboxData ? inboxData.items.findIndex((x) => x.receipt === receipt) : -1;
+    if (at < 0) return;
+    receipt = '';
+    detail(at);
+  };
+  show();
+  const before = JSON.stringify(inboxData);
   try {
-    const list = await call('team.inbox');
-    inboxData = { items: (Array.isArray(list) ? list : list?.items || []).map(inboxItem) };
+    await Promise.all([
+      call('team.inbox').then(takeInbox),
+      adminView && Date.now() - viewAt < 60000 ? null : call('admin.settings').then(takeView),
+    ]);
   } catch (e) {
     desk.error = e.message;
+    if (inboxData) notify(e.message, true);
   }
   desk.wait = false;
   if (page !== 'desk') return;
-  drawDesk();
-  const asked = receipt && inboxData ? inboxData.items.findIndex((x) => x.receipt === receipt) : -1;
-  if (asked >= 0) detail(asked);
+  // A request that is open keeps its place in the list it was opened from.
+  if (!dialog.open || before === JSON.stringify(inboxData)) drawDesk();
+  show();
+}
+function takeInbox(list) {
+  inboxData = { items: (Array.isArray(list) ? list : list?.items || []).map(inboxItem) };
 }
 function drawDesk() {
   const el = $('#main');
@@ -154,7 +169,7 @@ function drawDesk() {
   const filters = deskFilters();
   const count = (n) => items.filter(filters[n][1]).length;
   el.className = 'desk';
-  const typing = document.activeElement?.id === 'queueSearch';
+  const typing = ['queueSearch', 'adminName'].find((id) => document.activeElement?.id === id);
   el.innerHTML = `<h1>管理画面</h1>
  <div class="tiles">${[1, 2, 3, 4]
    .map(
@@ -171,7 +186,7 @@ function drawDesk() {
    )
    .join('')}</div><input type="search" id="queueSearch" value="${esc(desk.query)}" aria-label="依頼を検索" placeholder="案件名・依頼者・受付番号"></div>
  <div class="deskItems"></div></section>
- <div class="deskSide">
+ <div class="deskSide">${adminsCard()}
  <section class="card"><h2 class="band">週ごとの依頼</h2>${weekChart(items)}</section>
  <section class="card"><h2 class="band">仕上げの希望</h2>${wishChart(items)}</section>
  <section class="card"><h2 class="band">AIのキー</h2><div class="rows">${[
@@ -189,7 +204,12 @@ function drawDesk() {
     desk.query = e.target.value;
     drawRequests();
   };
-  if (typing) $('#queueSearch').focus();
+  $('#adminName').oninput = (e) => (desk.name = e.target.value);
+  if (typing) {
+    const box = $('#' + typing);
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
   drawRequests();
 }
 function drawRequests() {
@@ -250,10 +270,11 @@ function detail(i) {
     'desk',
   );
 }
-const deskCommands = ['inbox', 'deskFilter', 'queueRow', 'setState', 'openFolder'];
+const deskCommands = ['inbox', 'deskFilter', 'queueRow', 'setState', 'openFolder', 'adminAdd', 'adminAsk', 'adminDrop'];
 async function deskAction(a, i) {
   if (!config.admin) return;
   if (a === 'inbox') return openInbox();
+  if (a.startsWith('admin')) return adminsAction(a, i);
   if (a === 'deskFilter') {
     // A tile pressed again shows everything.
     desk.filter = desk.filter === i && i ? 0 : i;

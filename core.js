@@ -130,7 +130,7 @@ let p = newProject(),
   stageView = 0,
   // A screen outside the seven stages: 'desk' (管理画面). Empty: the stages.
   page = '',
-  // Page images of the hearing's Google slides (slides.thumbs), by tab (asis, deck). key: project + slides URL.
+  // Page images of the hearing's Google slides, by project + slides URL. In memory only, for about 25 minutes.
   decks = {};
 // The browser keeps only small screen state (last project id, running job id), per account.
 // Project content is never written to the device (shared PCs).

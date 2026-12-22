@@ -995,6 +995,11 @@ button.flowstep:hover b {
 .deckwait {
   margin: auto;
 }
+/* 読み込む間も、スライドの枠を先に見せる */
+.waiting {
+  display: grid;
+  place-items: center;
+}
 .btn.dock {
   flex: none;
   width: 100%;
@@ -1302,48 +1307,153 @@ textarea.tall {
   margin-top: var(--s5);
 }
 
-/* 設定・APIキー */
-.linkTabs {
-  margin: calc(var(--s5) * -1) calc(var(--s5) * -1) 0;
+/* 設定の小窓: 上にタブ、下に保存。まん中だけが動く。タブを切り替えても大きさは変わらない */
+dialog.connections {
+  width: min(960px, calc(100% - 32px));
+  height: min(780px, calc(100dvh - var(--head) - 32px));
+}
+.connections .modalbody {
+  flex: 1;
 }
 .linkPanel {
-  padding-top: var(--s5);
   overflow-wrap: anywhere;
 }
-.linkTop {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s3);
-}
-.linkTop h3 {
-  margin: 0;
-}
-.linked {
+.what {
   font-size: 14px;
-  color: var(--label);
+  line-height: 1.65;
+  color: var(--gray-800);
 }
-.keyRow {
-  padding-bottom: var(--s5);
+.linkPanel > .what,
+.linkPanel > .note:has(+ .setGroup) {
   margin-bottom: var(--s5);
-  border-bottom: 1px solid var(--line);
 }
-.keyRow:last-of-type {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: 0;
+/* まとまり: アイコン付きの見出しと細い線。中は1行に1つの設定 */
+.setGroup + .setGroup {
+  margin-top: var(--s6);
 }
-.linkActions > .ghost {
-  margin-left: calc(var(--s3) * -1);
-}
-.linkActions {
+.modalbody .setGroup h3 {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  margin-top: var(--s3);
+  margin: 0;
+  font-size: 18px;
 }
-.linkActions > span {
+.setGroup h3 .fi {
+  width: 24px;
+  height: 24px;
+}
+.setGroup h3:has(.fi) {
+  padding-bottom: var(--s2);
+}
+.setRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 328px 172px;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  padding: var(--s3) 0 var(--s4);
+  border-top: 1px solid var(--line);
+}
+.setRow:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.pick {
+  grid-row: 1;
+  grid-column: 3;
+  display: grid;
+  font-size: 13px;
+  color: var(--label);
+}
+.pick.wide {
+  grid-column: 2;
+}
+.pick select {
+  padding: 0 var(--s2);
+  font-size: 15px;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+.setRow.place {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.placeNow {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.placeNow a {
+  min-width: 0;
+}
+.placeNow a span {
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.placeEdit {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: start;
+  gap: var(--s1);
+  padding: var(--s4);
+  border-radius: var(--r);
+  background: var(--blue-50);
+  font-size: 15px;
+}
+.placeEdit .toolrow {
+  width: 100%;
+}
+.placeEdit > .btn {
+  margin-left: calc(var(--s3) * -1);
+}
+/* APIキー: 登録済みかどうかを、入力欄の中に見せる */
+.keyRow + .keyRow {
+  padding-top: var(--s6);
+  border-top: 1px solid var(--line);
+}
+.keyLine {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s2);
+  margin: var(--s3) 0 var(--s1);
+}
+.keyField {
+  position: relative;
   flex: 1;
+  min-width: 0;
+}
+.keyField > svg {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  color: var(--gray-600);
+}
+.keyLine .keyField input {
+  padding-left: 44px;
+}
+.keyField.set > svg {
+  color: var(--primary);
+}
+.keyField.set input::placeholder {
+  color: var(--text);
+}
+.keyRow small {
+  color: var(--gray-800);
+}
+.modalfoot {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex: none;
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--line);
+}
+.modalfoot:not(:has(.btn)):has(.linkFeedback:empty) {
+  display: none;
+}
+.modalfoot .linkFeedback {
+  flex: 1;
+  margin: 0;
 }
 .linkFeedback {
   margin-top: var(--s3);
@@ -1552,6 +1662,62 @@ textarea.tall {
 .wishes b {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* 管理者: 一覧と、追加する入力欄 */
+.admins p {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.admins ul {
+  margin: var(--s2) 0 var(--s4);
+}
+.admins li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.admins li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admins li > small {
+  flex: none;
+  color: var(--label);
+}
+.admins li > .btn {
+  margin-right: calc(var(--s3) * -1);
+  color: var(--primary);
+}
+/* 入力欄の中に、決まっている後ろの部分を見せる */
+.suffixed {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r);
+  background: var(--white);
+}
+.suffixed:focus-within {
+  outline: 2px solid var(--focus);
+  border-color: var(--primary);
+}
+.suffixed input:not([type='checkbox']):not([type='radio']) {
+  min-height: 42px;
+  padding-right: 0;
+  border: 0;
+  outline: 0;
+}
+.suffixed > span {
+  flex: none;
+  padding: 0 var(--s3) 0 var(--s1);
+  font-size: 15px;
 }
 .rows .rowlink {
   display: flex;
@@ -1822,6 +1988,20 @@ dialog.congrat .modalbody {
     padding: var(--s4);
   }
 }
+@media (min-width: 721px) and (max-width: 900px) {
+  .setRow:not(.place) {
+    grid-template-columns: minmax(0, 1fr) 172px;
+  }
+  .setRow:not(.place) > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .setRow > .pick {
+    grid-area: 2 / 2;
+  }
+  .setRow > .pick.wide {
+    grid-area: 2 / 1;
+  }
+}
 @media (max-width: 720px) {
   .fileMethods > .btn {
     flex: 1 1 100%;
@@ -1848,8 +2028,29 @@ dialog.congrat .modalbody {
   .loginForm {
     width: 100%;
   }
-  .linkTabs {
-    margin: calc(var(--s4) * -1) calc(var(--s4) * -1) 0;
+  .modalfoot {
+    flex-wrap: wrap;
+    padding: var(--s3) var(--s4);
+  }
+  .modalfoot .linkFeedback {
+    flex: 1 1 100%;
+  }
+  .modalfoot .btn {
+    flex: 1;
+  }
+  .keyLine {
+    flex-wrap: wrap;
+  }
+  .keyField {
+    flex: 1 1 100%;
+  }
+  .setRow.place,
+  .setRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setRow > .pick,
+  .setRow > .pick.wide {
+    grid-area: auto;
   }
   .docpreview,
   .paper {

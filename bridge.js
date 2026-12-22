@@ -13,11 +13,15 @@
     'init',
     'projects.list',
     'projects.get',
+    'projects.open',
+    'slides.thumbs',
     'task.status',
     'team.status',
     'team.inbox',
     'admin.keys',
     'admin.settings',
+    'admin.check',
+    'admin.models',
     'hearing.context',
     'gen.status',
     'gen.mine',
@@ -82,7 +86,9 @@
     if (r.ok) job.resolve(r.data);
     else job.reject(serverError(r.error));
   }
-  function connect() {
+  // boot: also bring what the first screen needs (init, and the project with this id) with the connection,
+  // which saves a round trip. {email, admin, boot}; boot is null when the server had nothing to add.
+  function connect(boot) {
     if (ready) return ready;
     ready = new Promise((resolve, reject) => {
       const base = gasUrl();
@@ -90,7 +96,11 @@
       const ifr = document.createElement('iframe');
       frame = ifr;
       ifr.src =
-        base + (base.includes('?') ? '&' : '?') + 'mode=bridge&o=' + encodeURIComponent(location.origin);
+        base +
+        (base.includes('?') ? '&' : '?') +
+        'mode=bridge&o=' +
+        encodeURIComponent(location.origin) +
+        (boot ? '&boot=1' + (boot.id ? '&p=' + encodeURIComponent(boot.id) : '') : '');
       ifr.title = 'サーバー接続';
       ifr.className = 'bridgeFrame';
       ifr.tabIndex = -1;
@@ -128,7 +138,7 @@
         }
         port = ev.ports[0];
         port.onmessage = receive;
-        resolve({ email: String(d.email || ''), admin: !!d.admin });
+        resolve({ email: String(d.email || ''), admin: !!d.admin, boot: d.boot || null });
       }
       window.addEventListener('message', onMessage);
       (document.body || document.documentElement).appendChild(ifr);
