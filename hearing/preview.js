@@ -75,7 +75,12 @@ var Preview = (function () {
   function svgOpen(label) {
     return '<svg viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" font-family="Arial, \'Noto Sans JP\', sans-serif" role="img" aria-label="' + esc(label) + '">' + DEFS;
   }
-  function sceneSVG(scene, pageNo) {
+  // 矢印とグラデーションの id は図ごとに変える（同じ id が隠れているタブの図にあると、見えている図からも消えるため）
+  function sceneSVG(scene, pageNo, key) {
+    var id = '_' + (key || 'p') + pageNo;
+    return drawScene(scene, pageNo).replace(/id="(ah|cv)"/g, 'id="$1' + id + '"').replace(/"url\(#(ah|cv)\)"/g, '"url(#$1' + id + ')"');
+  }
+  function drawScene(scene, pageNo) {
     // 表紙・終表紙はテンプレートの雰囲気だけ再現（実物はGoogleスライドのサムネイルに差し替わる）
     if (scene.kind === 'cover') {
       return svgOpen('表紙') + '<rect width="960" height="540" fill="url(#cv)"/>' +

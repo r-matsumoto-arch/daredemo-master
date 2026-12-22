@@ -746,7 +746,7 @@ main[data-pane='docs'] {
     background: var(--white);
     width: 100%;
   }
-  .opens:not(:has(.open[aria-disabled='false'])) {
+  .opens:not(:has(.open[aria-disabled='false']:not([hidden]))) {
     display: none;
   }
   .genstate {

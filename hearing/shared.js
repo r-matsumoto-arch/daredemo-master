@@ -293,8 +293,7 @@ var LH = (function () {
     return [tableSpec(BODY.x, top + 6, [190, 380, 242, 80], rows, { header: true, firstColBold: true, center: [3], size: 14, maxH: BODY.bottom - top - 14, fill: true })];
   }
 
-  function pFlow(spec, top, mode) {
-    var flow = mode === 'asis' ? spec.as_is_flow : spec.to_be_flow;
+  function pFlow(flow, top, mode) {
     var P = legend(BODY.r, top, mode === 'asis'
       ? [{ label: '人の作業', fill: PAL.navyL }, { label: 'システム', fill: PAL.white, stroke: PAL.navy }, { label: '課題あり', fill: PAL.navyL, stroke: PAL.navy, sw: 2 }]
       : [{ label: '人の作業', fill: PAL.navyL }, { label: 'システム', fill: PAL.white, stroke: PAL.navy }, { label: 'AI', fill: PAL.navy }, { label: '改善点', fill: PAL.navyL, stroke: PAL.navy, sw: 2 }]);
@@ -494,46 +493,27 @@ var LH = (function () {
   }
   function cleanTitle(t) { return clean(t).replace(/[。．.]+$/, ''); }
 
-  function coverTitle(spec) {
-    // 表紙のタイトル枠（幅681pt）に1行で収める。44ptで入らなければ少しずつ小さくし、30ptでも入らなければ「要件定義」を外す
+  function coverTitle(spec, kind) {
+    // 表紙のタイトル枠（幅681pt）に1行で収める。44ptで入らなければ少しずつ小さくし、30ptでも入らなければ資料の名前（kind）を外す
     var name = clean(spec.project_name) || clean(spec.project_title) || '（プロジェクト名未定）';
-    var cands = [name + '　要件定義', name];
+    var cands = [name + '　' + kind, name];
     for (var c = 0; c < cands.length; c++) {
       for (var s = 44; s >= 30; s -= 2) if (oneLine(cands[c], s, 681)) return { text: cands[c], size: s };
     }
     return { text: name, size: 30 };
   }
 
-  // spec → ページ一覧
-  // kind: cover / body / end。body は layout（std=リードあり / nolead）、chapter、title、lead、prims を持つ
-  function scenes(spec, opt) {
+  // スライドでは「（提案）」の注記は付けない（要件定義書のほうで事実と提案を区別する）
+  function forSlides(spec) {
     spec = spec || {};
-    opt = opt || {};
-    // スライドでは「（提案）」の注記は付けない（要件定義書のほうで事実と提案を区別する）
-    try { spec = JSON.parse(JSON.stringify(spec).replace(/\s*[（(]提案[）)]/g, '')); } catch (e) { }
-    var msg = spec.slides || {};
-    var feats = arr(spec.functional_requirements).filter(function (f) { return f && clean(f.name); });
-    var featPages = featChunks(feats);
-    var defs = [
-      { key: 'summary', label: '要件の全体像', chapter: '01　概要', title: '要件の全体像', lead: clean(spec.one_liner), fn: pSummary },
-      { key: 'issues', label: '現状の課題', chapter: '02　現状と課題', title: '現状の課題と業務への影響', lead: '', fn: pIssues },
-      { key: 'asis', label: '現状フロー', chapter: '02　現状と課題', title: '現状の業務フロー（As-Is）', lead: '', fn: function (s, t) { return pFlow(s, t, 'asis'); } },
-      { key: 'tobe', label: 'あるべきフロー', chapter: '03　解決策', title: 'あるべき業務フロー（To-Be）', lead: '', fn: function (s, t) { return pFlow(s, t, 'tobe'); } },
-      { key: 'system', label: 'システム構成', chapter: '03　解決策', title: 'システムの全体像', lead: '', fn: pSystem }
-    ];
-    featPages.forEach(function (rows, j) {
-      var part = featPages.length > 1 ? '（' + (j + 1) + '/' + featPages.length + '）' : '';
-      defs.push({ key: 'features' + j, msgKey: 'features', label: '機能要件' + part, chapter: '04　要件', title: '機能要件の一覧' + part, lead: '', fn: function (s, t) { return pFeatures(rows, t); }, part: part });
-    });
-    defs.push({ key: 'nfr', label: '非機能要件', chapter: '04　要件', title: '非機能要件と前提条件', lead: '', fn: pNfr });
-    defs.push({ key: 'kpi', label: '効果・KPI', chapter: '05　効果と進め方', title: '期待する効果とKPI', lead: '', fn: pKpi });
-    defs.push({ key: 'roadmap', label: 'ロードマップ', chapter: '05　効果と進め方', title: '導入の進め方', lead: '', fn: pRoadmap });
-    defs.push({ key: 'next', label: '次のアクション', chapter: '05　効果と進め方', title: '未決事項と次のアクション', lead: '', fn: pNext });
-
-    var cv = coverTitle(spec);
+    try { return JSON.parse(JSON.stringify(spec).replace(/\s*[（(]提案[）)]/g, '')); } catch (e) { return spec; }
+  }
+  // 表紙 → defs の本文 → 終表紙。defs の msg は、AIが書いたタイトルとリード文
+  function deck(spec, kind, defs) {
+    var cv = coverTitle(spec, kind);
     var list = [{ key: 'cover', kind: 'cover', label: '表紙', title: cv.text, titleSize: cv.size }];
     defs.forEach(function (d) {
-      var m = msg[d.msgKey || d.key] || {};
+      var m = d.msg || {};
       var title = cleanTitle(m.title);
       if (title && d.part) title = title.replace(/（\d+\/\d+）$/, '') + d.part;
       if (!title || !oneLine(title, TITLE_SIZE, TITLE_W)) title = d.title;
@@ -544,6 +524,53 @@ var LH = (function () {
     });
     list.push({ key: 'end', kind: 'end', label: '終表紙' });
     return list;
+  }
+
+  // spec → システム全体のスライドのページ一覧
+  // kind: cover / body / end。body は layout（std=リードあり / nolead）、chapter、title、lead、prims を持つ
+  // opt.flowDeck: 現状フローを別のスライド（flowScenes）に載せるとき。ここには載せない
+  function scenes(spec, opt) {
+    spec = forSlides(spec);
+    opt = opt || {};
+    var msg = spec.slides || {};
+    var feats = arr(spec.functional_requirements).filter(function (f) { return f && clean(f.name); });
+    var featPages = featChunks(feats);
+    var defs = [
+      { key: 'summary', label: '要件の全体像', chapter: '01　概要', title: '要件の全体像', lead: clean(spec.one_liner), fn: pSummary },
+      { key: 'issues', label: '現状の課題', chapter: '02　現状と課題', title: '現状の課題と業務への影響', lead: '', fn: pIssues },
+      { key: 'asis', label: '現状フロー', chapter: '02　現状と課題', title: '現状の業務フロー（As-Is）', lead: '', fn: function (s, t) { return pFlow(s.as_is_flow, t, 'asis'); } },
+      { key: 'tobe', label: 'あるべきフロー', chapter: '03　解決策', title: 'あるべき業務フロー（To-Be）', lead: '', fn: function (s, t) { return pFlow(s.to_be_flow, t, 'tobe'); } },
+      { key: 'system', label: 'システム構成', chapter: '03　解決策', title: 'システムの全体像', lead: '', fn: pSystem }
+    ];
+    if (opt.flowDeck) defs = defs.filter(function (d) { return d.key !== 'asis'; });
+    featPages.forEach(function (rows, j) {
+      var part = featPages.length > 1 ? '（' + (j + 1) + '/' + featPages.length + '）' : '';
+      defs.push({ key: 'features' + j, msgKey: 'features', label: '機能要件' + part, chapter: '04　要件', title: '機能要件の一覧' + part, lead: '', fn: function (s, t) { return pFeatures(rows, t); }, part: part });
+    });
+    defs.push({ key: 'nfr', label: '非機能要件', chapter: '04　要件', title: '非機能要件と前提条件', lead: '', fn: pNfr });
+    defs.push({ key: 'kpi', label: '効果・KPI', chapter: '05　効果と進め方', title: '期待する効果とKPI', lead: '', fn: pKpi });
+    defs.push({ key: 'roadmap', label: 'ロードマップ', chapter: '05　効果と進め方', title: '導入の進め方', lead: '', fn: pRoadmap });
+    defs.push({ key: 'next', label: '次のアクション', chapter: '05　効果と進め方', title: '未決事項と次のアクション', lead: '', fn: pNext });
+    defs.forEach(function (d) { d.msg = msg[d.msgKey || d.key]; });
+    return deck(spec, opt.flowDeck ? 'システム説明' : '要件定義', defs);
+  }
+
+  // spec → 現在の業務フローのスライドのページ一覧
+  // 1枚目は業務の全体（as_is_flow）、2枚目からは段階ごとの詳しい流れ（as_is_details）。会話中の下書きは全体だけ
+  function flowScenes(spec) {
+    spec = forSlides(spec);
+    var defs = [{
+      key: 'flow', label: '全体の流れ', chapter: '01　全体の流れ', title: '現在の業務フローの全体像', lead: '', msg: (spec.slides || {}).asis,
+      fn: function (s, t) { return pFlow(s.as_is_flow, t, 'asis'); }
+    }];
+    arr(spec.as_is_details).filter(function (d) { return d && Flow.normalize(d).steps.length; }).slice(0, 5).forEach(function (d, i) {
+      var name = clean(d.name) || '段階' + (i + 1);
+      defs.push({
+        key: 'flow' + (i + 1), label: name, chapter: '02　段階ごとの流れ', title: name + 'の流れ', lead: '', msg: d,
+        fn: function (s, t) { return pFlow(d, t, 'asis'); }
+      });
+    });
+    return deck(spec, '現在の業務フロー', defs);
   }
 
   // 生成したページの簡易チェック（はみ出し・最小文字サイズ・1行タイトル）
@@ -562,6 +589,6 @@ var LH = (function () {
     return out;
   }
 
-  return { W: W, H: H, FONT: FONT, PAL: PAL, BODY: BODY, MIN: MIN, ASPECTS: ASPECTS, fit: fit, units: units, oneLine: oneLine, Flow: Flow, scenes: scenes, qa: qa, clean: clean, arr: arr, LINE: LINE };
+  return { W: W, H: H, FONT: FONT, PAL: PAL, BODY: BODY, MIN: MIN, ASPECTS: ASPECTS, fit: fit, units: units, oneLine: oneLine, Flow: Flow, scenes: scenes, flowScenes: flowScenes, qa: qa, clean: clean, arr: arr, LINE: LINE };
 })();
 if (typeof module !== 'undefined') module.exports = LH;

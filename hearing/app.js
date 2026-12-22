@@ -27,7 +27,7 @@
     bubbles: [], cur: { user: null, ai: null }, seq: 0,
     draft: null, draftBusy: false, lastDraftAt: 0, newUserChars: 0, lastUserAt: 0, draftAt: 0,
     final: null, gen: { running: false, stage: 'live' }, usageSec: 0, startedAt: 0,
-    view: 'slides', sceneSig: [], thumbs: [], audioCtx: null,
+    view: 'doc', sceneSig: { flow: [], slides: [] }, thumbs: { flow: [], slides: [] }, audioCtx: null,
     mode: 'face', meet: null, mix: null, energy: [], demo: null,
     lastAiDeltaAt: 0, lastAiLoudAt: 0
   };
@@ -75,7 +75,7 @@
     }
     // 資料がある案件: 会話を読み込む前から、資料を開ける
     var h = CTX.hearing || {};
-    showLink('#openSlides', h.slidesUrl); showLink('#openDoc', h.docUrl);
+    showLinks(h);
     if (safeUrl(h.docUrl)) $('#toProto').hidden = false;
     return true;
   }
@@ -842,12 +842,18 @@
   $('#toProto').onclick = function () { HOST.build(PID); };
   document.querySelectorAll('.seg button').forEach(function (b) {
     b.onclick = function () {
-      S.view = b.dataset.view;
-      document.querySelectorAll('.seg button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      $('#slides').hidden = S.view !== 'slides'; $('#doc').hidden = S.view !== 'doc';
+      setView(b.dataset.view);
       $('#dbody').scrollTop = 0;
     };
   });
+  // 開いているタブの資料と、その Google のファイルへのリンクだけを出す
+  function setView(v) {
+    S.view = v;
+    document.querySelectorAll('.seg button').forEach(function (x) { x.classList.toggle('on', x.dataset.view === v); });
+    [['doc', '#openDoc'], ['flow', '#openFlow'], ['slides', '#openSlides']].forEach(function (x) {
+      $('#' + x[0]).hidden = x[0] !== v; $(x[1]).hidden = x[0] !== v;
+    });
+  }
   $('#btnHistory').onclick = async function () {
     $('#histBox').hidden = false; $('#histList').innerHTML = '<li>読み込み中…</li>';
     var items = [], old = [], err = '';
@@ -860,10 +866,11 @@
       return x && x.id && x.project === PID && !ids[x.id] && (x.bubbles || []).some(function (b) { return b.r === 'user'; });
     });
     var link = function (u, t) { u = safeUrl(u); return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + t + '</a>' : ''; };
+    var docLinks = function (it) { return link(it.docUrl, '要件定義書') + link(it.flowUrl, '現在の業務フロー') + link(it.slidesUrl, it.flowUrl ? 'システム説明' : 'スライド'); };
     var modeName = { face: '対面', meet: 'Meet会議', demo: 'サンプル音声' };
     var row = function (it) {
       return '<li><small>' + esc(it.started) + '　発言' + esc(it.count) + '件　' + esc(modeName[it.mode] || '') + '　' + esc(it.state || '') + '</small><b>' + esc(it.title || 'タイトル未定') + '</b><div>' +
-        '<button class="mini" data-open="' + esc(it.id) + '" data-project="' + esc(it.project) + '">画面で開く</button>' + link(it.logUrl, '会話ログ') + link(it.slidesUrl, 'スライド') + link(it.docUrl, 'ドキュメント') + '</div></li>';
+        '<button class="mini" data-open="' + esc(it.id) + '" data-project="' + esc(it.project) + '">画面で開く</button>' + docLinks(it) + link(it.logUrl, '会話ログ') + '</div></li>';
     };
     var mine = items.filter(function (it) { return it.project === PID; }), others = items.filter(function (it) { return it.project !== PID; });
     var h = mine.map(row).join('');
@@ -875,7 +882,7 @@
     }).join('');
     var olds = old.filter(function (it) { return it.docUrl && !docs[it.docUrl]; });
     if (olds.length) h += '<li class="hsep">そのほかの資料</li>' + olds.map(function (it) {
-      return '<li><small>' + esc(it.date) + '</small><b>' + esc(it.title || '無題') + '</b><div>' + link(it.slidesUrl, 'スライド') + link(it.docUrl, 'ドキュメント') + '</div></li>';
+      return '<li><small>' + esc(it.date) + '</small><b>' + esc(it.title || '無題') + '</b><div>' + docLinks(it) + '</div></li>';
     }).join('');
     $('#histList').innerHTML = h || (err ? '<li>読み込めませんでした：' + esc(err) + '</li>' : '<li>まだありません</li>');
     $('#histList').querySelectorAll('button[data-open],button[data-local]').forEach(function (btn) {
@@ -1006,7 +1013,7 @@
     S.gen = { running: true, stage: 'reason', t0: Date.now(), slideDone: 0, slideTotal: 0, docDone: false, effort: $('#effort').value };
     if (!matchMedia('(max-width: 900px)').matches) showPane('docs');
     S.genFrom = transcriptText().length;
-    if (S.final) { S.final = null; S.thumbs = []; }
+    if (S.final) { S.final = null; S.thumbs = { flow: [], slides: [] }; }
     renderStage();
     var memo = S.demo && S.demo.summary ? JSON.stringify({ demo: S.demo.summary, delegated: !!S.demo.delegated }) : '';
     try {
@@ -1027,26 +1034,32 @@
     if (S.genAgain) { S.genAgain = false; if (transcriptText().length > (S.genFrom || 0)) setTimeout(function () { startGeneration('again'); }, 500); }
   }
   // サーバーのジョブの状態を画面に反映する
-  var STEP_STAGE = { start: 'reason', reason: 'reason', sync: 'reason', init: 'build', build: 'build', finish: 'finish', doc: 'finish', final: 'finish', done: 'done', error: 'error' };
+  var STEP_STAGE = { start: 'reason', reason: 'reason', sync: 'reason', init: 'build', doc: 'build', build: 'build', finish: 'finish', final: 'finish', done: 'done', error: 'error' };
   function applyJob(st) {
     if (!st || !st.step || st.step === 'none') return;
     var g = S.gen;
     g.stage = STEP_STAGE[st.step] || g.stage; g.status = st.step === 'sync' || st.via === 'sync' ? 'sync' : (st.oaiStatus || g.status);
     if (st.t0) g.t0 = st.t0; if (st.model) g.model = st.model; if (st.effort) g.effort = st.effort;
     g.slideDone = st.slideDone || 0; g.slideTotal = st.slideTotal || 0; g.docDone = !!st.docUrl;
+    g.flowDone = st.flowDone || 0; g.flowTotal = st.flowTotal || 0;
     g.reasonSec = st.reasonSec; g.buildSec = st.buildSec;
     if (st.spec && !S.final) {
       S.final = { spec: st.spec }; renderAll(st.spec, true); persist();
-      if (S.ready && !listenOnly()) think('（裏方メモ・読み上げない）要件の整理が終わり、いまGoogleスライドとドキュメントを書き出しています。');
+      if (S.ready && !listenOnly()) think('（裏方メモ・読み上げない）要件の整理が終わり、いま要件定義書とスライドを書き出しています。');
     }
     if (S.final) {
-      if (st.slidesUrl) S.final.slidesUrl = st.slidesUrl;
-      if (st.docUrl) S.final.docUrl = st.docUrl;
-      if (st.pages) S.final.pages = st.pages;
-      if (st.step === 'done') S.final.warnings = st.warnings || [];
+      // 会話に記録するのは、3つともできてから。それまでは、できあがった順に開けるようにするだけ
+      if (st.step === 'done') {
+        ['docUrl', 'flowUrl', 'slidesUrl', 'pages'].forEach(function (k) { if (st[k]) S.final[k] = st[k]; });
+        S.final.warnings = st.warnings || [];
+        if (oneDeck()) renderAll(S.final.spec, true);
+      }
+      g.links = { docUrl: st.docUrl, flowUrl: g.flowTotal && g.flowDone === g.flowTotal ? st.flowUrl : '', slidesUrl: g.slideTotal && g.slideDone === g.slideTotal ? st.slidesUrl : '' };
       setLinks();
+      [['flow', st.flowThumbs], ['slides', st.thumbs]].forEach(function (x) {
+        (x[1] || []).forEach(function (u, i) { if (u && S.thumbs[x[0]][i] !== u) { S.thumbs[x[0]][i] = u; setThumb(x[0], i, u); } });
+      });
     }
-    (st.thumbs || []).forEach(function (u, i) { if (u && S.thumbs[i] !== u && S.final) { S.thumbs[i] = u; setThumb(i, u); } });
     renderStage();
   }
   // 画面を開いている間はジョブを進め、別の窓口（トリガー）が進めている間は状態だけを見る
@@ -1078,9 +1091,9 @@
     S.gen.stage = 'done'; S.gen.running = false; renderStage(); persist(); queueSave(0);
     var spec = S.final && S.final.spec;
     var title = st.title || (spec && (LH.clean(spec.project_name) || spec.project_title)) || '要件定義';
-    if (!S.ready) setState('資料ができあがりました', '右上の「Googleスライド」「Googleドキュメント」から開けます');
-    notifyDone('資料ができあがりました。「' + title + '」の要件定義書とスライドを、画面右上のボタンから開けます。');
-    sysMsg('資料が完成しました：' + title + '・スライド ' + (st.pages || st.slideTotal || '') + 'ページ');
+    if (!S.ready) setState('資料ができあがりました');
+    notifyDone('資料ができあがりました。「' + title + '」の要件定義書と2つのスライドを、画面の資料のタブから開けます。');
+    sysMsg('「' + title + '」の' + (oneDeck() ? '要件定義書とスライド' : '要件定義書・現在の業務フロー・システム説明') + 'ができました');
     $('#toProto').hidden = false; store(key('lh_new'), null);
     if (!S.ready) showPane('docs');
     HOST.done(PID);
@@ -1131,10 +1144,12 @@
     }, 30000);
   }
   function showLink(sel, u) { var a = $(sel); u = safeUrl(u); if (u) { a.href = u; a.setAttribute('aria-disabled', 'false'); } }
+  function showLinks(f) { showLink('#openDoc', f.docUrl); showLink('#openFlow', f.flowUrl); showLink('#openSlides', f.slidesUrl); }
   function setLinks() {
-    var f = S.final || {};
-    showLink('#openSlides', f.slidesUrl); showLink('#openDoc', f.docUrl); showLink('#openLog', S.convUrl);
+    showLinks(S.gen.links || {}); showLinks(S.final || {}); showLink('#openLog', S.convUrl);
   }
+  // 2026年12月22日より前に作った資料は、スライドが1つ（現在の業務フローもその中）
+  function oneDeck() { return !!(S.final && S.final.slidesUrl && !S.final.flowUrl); }
 
   // ---------------- 右ペインの描画 ----------------
   function renderStage() {
@@ -1146,8 +1161,13 @@
     var EFF = { medium: '標準', high: '高', xhigh: '最高', max: '最高' }[g.effort || $('#effort').value] || '';
     if (g.stage === 'live') t = S.draftBusy ? '<b>下書き</b>　整理しています…' : (S.draft ? '<b>下書き</b>　充足度 ' + avgCov(S.draft) + '%' : '<b>下書き</b>');
     else if (g.stage === 'reason') t = '<b>要件を整理中</b>　' + ({ queued: 'OpenAI側の順番待ち', in_progress: '思考中', sync: '直接作成中' }[g.status] || '開始') + (g.t0 ? '・' + Math.max(0, Math.round((Date.now() - g.t0) / 60000)) + '分経過' : '') + (EFF ? '・推論の深さ ' + EFF : '') + '・閉じても作成は続きます';
-    else if (g.stage === 'build') t = '<b>スライドを作成中</b>　' + (g.slideDone || 0) + '/' + (g.slideTotal || '–') + '・閉じても作成は続きます';
-    else if (g.stage === 'finish') t = '<b>仕上げ</b>　構成チェックとドキュメント作成中';
+    else if (g.stage === 'build') {
+      if (!g.docDone) t = '<b>要件定義書を作成中</b>　';
+      else if (g.flowDone < g.flowTotal) t = '<b>現在の業務フローを作成中</b>　' + g.flowDone + '/' + g.flowTotal + '・';
+      else t = '<b>システム説明を作成中</b>　' + (g.slideDone - g.flowDone) + '/' + (g.slideTotal - g.flowTotal) + '・';
+      t += '閉じても作成は続きます';
+    }
+    else if (g.stage === 'finish') t = '<b>仕上げ</b>';
     else if (g.stage === 'done') t = '<b>完成</b>' + (S.final && S.final.warnings && S.final.warnings.length ? '　要確認 ' + S.final.warnings.length + '件：' + Preview.esc(S.final.warnings.slice(0, 2).join('／')) : '');
     else if (g.stage === 'error') t = '<b>エラー</b>　' + Preview.esc(g.error || '');
     $('#stageText').innerHTML = t;
@@ -1163,31 +1183,40 @@
   }
 
   function renderAll(spec, isFinal) {
-    var scenes = LH.scenes(spec);
-    var box = $('#slides');
+    var one = oneDeck();
+    $('.seg [data-view="flow"]').hidden = one;
+    $('.seg [data-view="slides"] span').innerHTML = one ? 'スライド' : 'システム<wbr>説明';
+    if (one && S.view === 'flow') setView('slides');
+    Preview.mount($('#doc'), Preview.docHTML(spec, { date: today(), final: isFinal }));
+    renderDeck('flow', one ? [] : LH.flowScenes(spec), isFinal);
+    renderDeck('slides', LH.scenes(spec, { flowDeck: !one }), isFinal);
+    renderStage();
+  }
+  // name: flow（現在の業務フロー）/ slides（システム説明）
+  function renderDeck(name, scenes, isFinal) {
+    var box = $('#' + name), thumbs = S.thumbs[name];
     if (!box.children.length || box.children.length !== scenes.length) {
       box.innerHTML = scenes.map(function (sc, i) {
         return '<div class="card" data-i="' + i + '"><header><span>' + (i + 1) + '. ' + Preview.esc(sc.label) + '</span><em>' + (isFinal ? '確定' : '下書き') + '</em></header><div class="view"></div></div>';
       }).join('');
-      S.sceneSig = [];
+      S.sceneSig[name] = [];
     }
+    var sig = S.sceneSig[name];
     scenes.forEach(function (sc, i) {
       var card = box.children[i];
-      if (S.thumbs[i] && isFinal) return;
-      var svg = Preview.sceneSVG(sc, i + 1);
-      if (S.sceneSig[i] === svg) return;
-      var first = S.sceneSig[i] == null;
-      S.sceneSig[i] = svg;
+      if (thumbs[i] && isFinal) return;
+      var svg = Preview.sceneSVG(sc, i + 1, name);
+      if (sig[i] === svg) return;
+      var first = sig[i] == null;
+      sig[i] = svg;
       Preview.mount(card.querySelector('.view'), svg);
       card.querySelector('header span').textContent = (i + 1) + '. ' + sc.label;
       var em = card.querySelector('header em'); em.textContent = isFinal ? '確定' : '下書き'; em.className = '';
       if (!first || isFinal) { card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
     });
-    Preview.mount($('#doc'), Preview.docHTML(spec, { date: today(), final: isFinal }));
-    renderStage();
   }
-  function setThumb(i, url) {
-    var card = $('#slides').children[i];
+  function setThumb(name, i, url) {
+    var card = $('#' + name).children[i];
     if (!card || !/^https:\/\//.test(String(url || ''))) return;
     var img = new Image();
     img.alt = 'Googleスライド ' + (i + 1) + '枚目';
@@ -1199,8 +1228,9 @@
     img.src = url;
   }
   function emptyPreview() {
-    $('#slides').innerHTML = '<div class="empty">会話が始まると、ここにスライドの下書きがリアルタイムで描かれます。</div>';
-    $('#doc').innerHTML = '<div class="empty">会話が始まると、ここに要件定義書の下書きが育っていきます。</div>';
+    [['doc', '要件定義書の下書きが育っていきます'], ['flow', '現在の業務フローの下書きが描かれます'], ['slides', 'システム説明の下書きが描かれます']].forEach(function (x) {
+      $('#' + x[0]).innerHTML = '<div class="empty">会話が始まると、ここに' + x[1] + '。</div>';
+    });
   }
 
   // ---------------- 起動 ----------------
@@ -1241,7 +1271,7 @@
   }
   async function showMade(id) {
     var w = $('#welcome'); w.hidden = true;
-    $('#slides').innerHTML = $('#doc').innerHTML = '<div class="empty">資料を読み込んでいます</div>';
+    ['doc', 'flow', 'slides'].forEach(function (x) { $('#' + x).innerHTML = '<div class="empty">資料を読み込んでいます</div>'; });
     var wait = document.createElement('div'); wait.className = 'sys'; wait.innerHTML = '<span>会話を読み込んでいます</span>';
     msgs.insertBefore(wait, w);
     try { await openServer(id, true); wait.remove(); }

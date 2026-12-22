@@ -148,60 +148,63 @@ function leftStage() {
   return `<section id="left" class="working"><div class="stagehead"><span id="saved">${esc(nowStatus)}</span>${tool('more', 'ellipsis', '案件メニュー')}</div>${out()}</section>`;
 }
 function exportRows() {
+  const row = (action, name, type, icon) =>
+    button(action, `<span>${name}<small>${type}</small></span>` + ic('download'), icon, 'export');
   return (
-    button('doc', '<span>要件定義書<small>Word</small></span>' + ic('download'), 'file-text', 'export') +
-    (hasDeck()
-      ? button('slides', '<span>スライド<small>PDF</small></span>' + ic('download'), 'presentation', 'export')
-      : button('slides', '<span>図解スライド<small>HTML</small></span>' + ic('download'), 'presentation', 'export'))
+    row('doc', '要件定義書', 'Word', 'file-text') +
+    (hasDeck('asis') ? row('asisPdf', deckName('asis'), 'PDF', 'workflow') : '') +
+    (hasDeck() ? row('slides', deckName(), 'PDF', 'presentation') : row('slides', '図解スライド', 'HTML', 'presentation'))
   );
 }
 function safeURL(url) {
   return /^https:\/\/(?:docs|drive)\.google\.com\//.test(url || '') ? esc(url) : '';
 }
-// The hearing made a Google slide deck (TBM template): it is the slides of the project. Older projects
-// without one keep the HTML slides drawn here.
-const hasDeck = () => !!safeURL(p.hearing?.slidesUrl);
+// The hearing makes three documents, always shown in this order: 要件定義書 → 現在の業務フロー → システム説明 (two Google
+// slide decks, TBM template). Projects from before 2026-12-22 have one deck (slidesUrl); older ones none (HTML slides drawn here).
+const DECKS = { asis: { link: 'flowUrl', kind: 'flow' }, deck: { link: 'slidesUrl', kind: 'slides' } };
+const hasDeck = (k = 'deck') => !!safeURL(p.hearing?.[DECKS[k].link]);
+const deckName = (k = 'deck') => (k === 'asis' ? '現在の業務フロー' : hasDeck('asis') ? 'システム説明' : 'スライド');
 // Only page images from Google's image host go into <img> (the page's CSP allows that host only).
 const shotURL = (u) => (/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.googleusercontent\.com\//i.test(String(u || '')) ? esc(u) : '');
-const deckKey = () => p.id + ' ' + (p.hearing?.slidesUrl || '');
-async function loadDeck() {
-  const key = deckKey();
-  if (!p.id || !hasDeck() || (deck.key === key && deck.state)) return;
-  const mine = { key, state: 'loading', thumbs: [], at: Date.now() };
-  deck = mine;
+const deckKey = (k) => p.id + ' ' + (p.hearing?.[DECKS[k].link] || '');
+const deckOf = (k) => (decks[k]?.key === deckKey(k) ? decks[k] : { state: '', thumbs: [] });
+async function loadDeck(k) {
+  if (!p.id || !hasDeck(k) || deckOf(k).state) return;
+  const mine = { key: deckKey(k), state: 'loading', thumbs: [], at: Date.now() };
+  decks[k] = mine;
   // Google limits page images per minute for everyone together: pages still missing are asked for again.
   for (let n = 0; n < 6; n++) {
     if (n) await sleep(15000);
-    if (deck !== mine || deckKey() !== key) return;
+    if (deckOf(k) !== mine) return;
     let r = null;
     try {
-      r = await call('slides.thumbs', { id: p.id });
+      r = await call('slides.thumbs', { id: p.id, deck: DECKS[k].kind });
     } catch {}
-    if (deck !== mine) return;
+    if (decks[k] !== mine) return;
     const list = (Array.isArray(r?.thumbs) ? r.thumbs : []).slice(0, 60).map((u) => (shotURL(u) ? String(u) : ''));
     if (list.length) mine.thumbs = list;
     mine.state = mine.thumbs.length ? 'done' : 'error';
-    if (view === 'deck' && deckKey() === key) renderRight();
+    if (view === k && deckOf(k) === mine) renderRight();
     if (!r?.more) return;
   }
 }
 // Page images stop loading about 30 minutes after they were made: get new ones.
-function renewDeck() {
-  if (!deck.at || Date.now() - deck.at < 300000) return;
-  deck = { key: '', state: '', thumbs: [] };
-  loadDeck();
+function renewDeck(k) {
+  if (!deckOf(k).at || Date.now() - deckOf(k).at < 300000) return;
+  delete decks[k];
+  loadDeck(k);
 }
-// Pages of the スライド tab: the Google slide images, or the HTML slides of an older project.
-const deckPages = () => (hasDeck() ? (deck.key === deckKey() && deck.state === 'done' ? deck.thumbs : []) : pages());
+// Pages of a slides tab: the Google slide images, or the HTML slides of an older project.
+const deckPages = (k) => (hasDeck(k) ? (deckOf(k).state === 'done' ? deckOf(k).thumbs : []) : pages());
 // Every page, one under the other: the tab scrolls through the deck.
-function deckView() {
-  const list = deckPages();
-  const pageHTML = hasDeck()
+function deckView(k) {
+  const list = deckPages(k);
+  const pageHTML = hasDeck(k)
     ? (u, i) =>
-        `<div class="slidebox shot">${shotURL(u) ? `<img src="${shotURL(u)}" alt="スライド ${i + 1}枚目" referrerpolicy="no-referrer">` : ''}</div>`
+        `<div class="slidebox shot">${shotURL(u) ? `<img src="${shotURL(u)}" alt="${deckName(k)} ${i + 1}枚目" referrerpolicy="no-referrer">` : ''}</div>`
     : (l, i) => `<div class="slidebox">${sheetHTML(l, i)}</div>`;
-  const wait = hasDeck() && deck.state === 'loading' ? '<p class="deckwait" role="status">スライドを読み込んでいます</p>' : '';
-  return `<div class="scroll slidezone">${googleLinks()}${list.map(pageHTML).join('') || wait}</div>${list.length ? button('slides', hasDeck() ? 'PDFで保存' : 'HTMLで保存', 'download', 'dock') : ''}`;
+  const wait = deckOf(k).state === 'loading' ? '<p class="deckwait" role="status">スライドを読み込んでいます</p>' : '';
+  return `<div class="scroll slidezone">${googleLinks([DECKS[k].link, 'Googleスライドを開く'])}${list.map(pageHTML).join('') || wait}</div>${list.length ? button(k === 'asis' ? 'asisPdf' : 'slides', hasDeck(k) ? 'PDFで保存' : 'HTMLで保存', 'download', 'dock') : ''}`;
 }
 // The page being read (1, 2, …): the first one whose lower half is still on screen.
 function slideInView() {
@@ -215,16 +218,20 @@ function slideInView() {
   });
   return i < 0 ? boxes.length || 1 : i + 1;
 }
-// Google outputs of the hearing (creator-only files in the project's Drive folder).
-function googleLinks() {
-  const h = p.hearing || {};
-  const list = [
-    ['docUrl', 'Googleドキュメントを開く'],
-    ['slidesUrl', 'Googleスライドを開く'],
-    ['sheetUrl', '会話ログを開く'],
-  ].filter(([k]) => safeURL(h[k]));
+// Google outputs of the hearing (creator-only files in the project's Drive folder): those given, or all in reading order.
+function googleLinks(...only) {
+  const list = (
+    only.length
+      ? only
+      : [
+          ['docUrl', '要件定義書を開く'],
+          ['flowUrl', deckName('asis') + 'を開く'],
+          ['slidesUrl', deckName() + 'を開く'],
+          ['sheetUrl', '会話ログを開く'],
+        ]
+  ).filter(([k]) => safeURL(p.hearing?.[k]));
   if (!list.length) return '';
-  return `<div class="googleLinks">${list.map(([k, t]) => `<a class="btn outline" target="_blank" rel="noopener noreferrer" href="${safeURL(h[k])}">${t}${ic('external-link', 14)}</a>`).join('')}</div>`;
+  return `<div class="googleLinks">${list.map(([k, t]) => `<a class="btn outline" target="_blank" rel="noopener noreferrer" href="${safeURL(p.hearing[k])}">${t}${ic('external-link', 14)}</a>`).join('')}</div>`;
 }
 // Which prototype is on screen, in words (no version number): the latest, one before, two before …
 // With one version (or after 04, where the latest is fixed) there is nothing to choose, so nothing is shown.
@@ -240,18 +247,19 @@ function versionPick(current) {
 function rightStage() {
   if (homeLayout()) return workflow();
   let tabs = [
-    ['doc', '文書', 'file-text'],
-    ['deck', 'スライド', 'presentation'],
+    ['doc', '要件定義書', 'file-text'],
+    ['deck', deckName().replace('システム', 'システム<wbr>'), 'presentation'],
   ];
+  if (hasDeck('asis')) tabs.splice(1, 0, ['asis', '現在の<wbr>業務フロー', 'workflow']);
   if (p.builds.length) tabs.unshift(['app', '試作品', 'app-window']);
   if (!tabs.some(([k]) => k === view)) view = tabs[0][0];
   const current = buildIndex < 0 ? p.builds.length - 1 : buildIndex;
-  if (view === 'deck' && hasDeck()) loadDeck();
-  return `<div class="sheettabs" role="group" aria-label="表示">${tabs.map(([a, t, i]) => `<button type="button" data-action="tab:${a}" class="${view === a ? 'chosen' : ''}" aria-pressed="${view === a}">${ic(i, 20)}${t}</button>`).join('')}</div>${
+  if (DECKS[view]) loadDeck(view);
+  return `<div class="sheettabs" role="group" aria-label="表示">${tabs.map(([a, t, i]) => `<button type="button" data-action="tab:${a}" class="${view === a ? 'chosen' : ''}" aria-pressed="${view === a}">${ic(i, 20)}<span>${t}</span></button>`).join('')}</div>${
     view === 'doc'
-        ? `<div class="scroll docpreview">${googleLinks()}${docHTML()}</div>${button('doc', 'Wordで保存', 'download', 'dock')}`
-        : view === 'deck'
-          ? deckView()
+        ? `<div class="scroll docpreview">${googleLinks(['docUrl', 'Googleドキュメントを開く'], ['sheetUrl', '会話ログを開く'])}${docHTML()}</div>${button('doc', 'Wordで保存', 'download', 'dock')}`
+        : DECKS[view]
+          ? deckView(view)
           : `<div class="apptop">${versionPick(current)}<div class="row">${tool('device', smallPreview ? 'monitor' : 'smartphone', '表示幅を変更')}${tool('showApp', 'maximize-2', '大きく表示')}${tool('appDownload', 'download', 'HTMLを保存')}</div></div><div class="frame ${smallPreview ? 'mobileframe' : ''}">${previewFrame('試作画面')}</div>`
   }`;
 }
@@ -317,7 +325,7 @@ function renderRight() {
   r.dataset.view = view;
   r.dataset.key = rightKey();
   r.className = homeLayout() ? 'base' : 'activepanel';
-  if (p.step === 4 && p.builds.length && ['app', 'deck', 'doc'].includes(view)) {
+  if (p.step === 4 && p.builds.length && ['app', 'doc', 'asis', 'deck'].includes(view)) {
     r.insertAdjacentHTML(
       'beforeend',
       '<div class="suggestEdit">' + button('suggestEdit', '改善点を伝える', 'pencil') + '</div>',
@@ -330,7 +338,7 @@ function renderRight() {
       'error',
       () => {
         img.remove();
-        renewDeck();
+        renewDeck(view);
       },
       { once: true },
     ),
@@ -895,18 +903,21 @@ async function act(command) {
           nameFor('試作品.html'),
           'text/html;charset=utf-8',
         );
-      case 'slides':
+      case 'asisPdf':
+      case 'slides': {
         // The hearing's Google slides as PDF (server); older projects: the HTML slides drawn here.
-        if (hasDeck())
+        const k = a === 'slides' ? 'deck' : 'asis';
+        if (hasDeck(k))
           return await run('準備しています', async () => {
             await save();
-            await exportFile({ kind: 'slides', id: p.id }, nameFor('スライド.pdf'));
+            await exportFile({ kind: DECKS[k].kind, id: p.id }, nameFor(deckName(k) + '.pdf'));
           });
         return download(
           offlineNotes(slideExport(), 'スライド'),
           nameFor('図解スライド.html'),
           'text/html;charset=utf-8',
         );
+      }
       case 'log':
         close();
         return download(logCsv(), nameFor('会話ログ.csv'), 'text/csv;charset=utf-8');
