@@ -1,12 +1,20 @@
 /* app.js — ダレデモマスター 工程2〜3「ヒアリング」: 会話（GPT-Live / WebRTC）、下書き、資料生成、Meet会議モード、サンプル音声での検証
-   元: リアルタイム要件ヒアリングAI（web/app.js）。会話を案件（?p=）に結び付け、サーバー（Apps Script）とは ../bridge.js の
-   Bridge.call でつなぐ。本人の確認はサーバーが毎回行う。会話の控えはこのタブの sessionStorage にだけ置く（共有PC対策）。 */
+   元: リアルタイム要件ヒアリングAI（web/app.js）。スタジオ（../index.html）の中の枠（../talk.js の iframe）で動く。
+   ヘッダー・工程・ログイン・サーバーとの接続はスタジオのものを使い（window.parent.Studio）、この画面は会話と資料だけを受け持つ。
+   会話を案件（?p=）に結び付ける。本人の確認はサーバーが毎回行う。会話の控えはこのタブの sessionStorage にだけ置く（共有PC対策）。 */
 (function () {
   'use strict';
   var QS = new URLSearchParams(location.search);
   var PID_RE = /^p[A-Za-z0-9]{16,32}$/;
   var PID = PID_RE.test(QS.get('p') || '') ? QS.get('p') : '';
   var OPEN_ID = /^[a-z0-9_-]{8,40}$/i.test(QS.get('c') || '') ? QS.get('c') : '';
+  // スタジオの中でだけ動く。この画面のURLを直接開いたとき（以前のリンク）は、スタジオの同じ工程へ移る
+  var HOST = null;
+  try { if (window.parent !== window && window.parent.Studio) HOST = window.parent.Studio; } catch (e) { }
+  if (!HOST) {
+    location.replace('../' + (PID ? '?p=' + PID + '&stage=' + (QS.get('pane') === 'docs' ? 3 : 2) + (OPEN_ID ? '&c=' + OPEN_ID : '') : ''));
+    return;
+  }
   var CTX = {};
   function key(k) { return k + '_' + PID; }
   // 画面に出すリンクは Google ドキュメント・ドライブのものだけ
@@ -15,7 +23,6 @@
   var ASPECTS = LH.ASPECTS;
 
   var S = {
-    email: '',
     pc: null, dc: null, mic: null, ready: false, sessionId: null, closing: false, muted: false,
     bubbles: [], cur: { user: null, ai: null }, seq: 0,
     draft: null, draftBusy: false, lastDraftAt: 0, newUserChars: 0, lastUserAt: 0, draftAt: 0,
@@ -43,12 +50,12 @@
     } catch (e) { return null; }
   }
 
-  // ---------------- サーバーとの接続（../bridge.js） ----------------
+  // ---------------- サーバーとの接続（スタジオの接続を使う） ----------------
   async function api(action, payload, opt) {
     opt = opt || {};
     var body = Object.assign({ project: PID }, payload || {});
     try {
-      var r = await window.Bridge.call(action, body, { timeout: opt.timeout || 120000 });
+      var r = await HOST.call(action, body, { timeout: opt.timeout || 120000 });
       return r || {};
     } catch (e) {
       var err = new Error(e && e.code === 'TIMEOUT' ? 'サーバーの応答がありません: タイムアウト' : String((e && e.message) || 'サーバーに接続できません'));
@@ -57,38 +64,35 @@
     }
   }
 
-  // ---------------- ログイン確認と案件 ----------------
-  async function initAuth() {
-    if (!PID) { location.replace('../'); return false; }
-    $('#back').href = '../?p=' + PID; $('#toProto').href = '../?p=' + PID + '&step=4';
-    // ヘッダーの工程（01・04〜07）は案件の画面のその工程へ
-    document.querySelectorAll('a[data-stage]').forEach(function (a) { a.href = '../?p=' + PID + '&stage=' + a.dataset.stage; });
-    var me;
+  // ---------------- 案件 ----------------
+  async function openContext() {
     try {
-      me = await window.Bridge.connect();
-    } catch (e) {
-      $('#login').hidden = false; $('#loginMsg').textContent = e && e.message ? e.message : 'Googleにログインしてください。';
-      $('#btnLogin').hidden = !window.Bridge.loginUrl();
-      return false;
-    }
-    try {
-      S.email = me.email || ''; $('#me').textContent = S.email;
       CTX = await api('hearing.context', {}, { timeout: 30000 });
-      $('#pjTitle').textContent = CTX.title || '';
-      document.title = (CTX.title ? CTX.title + '｜' : '') + 'ヒアリング｜ダレデモマスター';
-      if (CTX.hearing && safeUrl(CTX.hearing.docUrl)) $('#toProto').hidden = false;
-      return true;
     } catch (e) {
-      if (e.code === 'NOTFOUND') { location.replace('../'); return false; }
-      $('#login').hidden = false; $('#loginMsg').textContent = '読み込めませんでした: ' + e.message;
+      if (e.code === 'NOTFOUND') HOST.gone(PID);
+      else retryBar('読み込めませんでした：' + e.message, begin);
       return false;
     }
+    // 資料がある案件: 会話を読み込む前から、資料を開ける
+    var h = CTX.hearing || {};
+    showLink('#openSlides', h.slidesUrl); showLink('#openDoc', h.docUrl);
+    if (safeUrl(h.docUrl)) $('#toProto').hidden = false;
+    return true;
   }
-  $('#btnLogin').onclick = function () { var u = window.Bridge.loginUrl(); if (u) window.open(u, '_blank', 'noopener'); };
+  // 会話中か・資料を作成中かをスタジオに伝える（ヘッダーの工程の表示と、会話を終える前の確認に使う）
+  function tell() { HOST.state(PID, { live: !!S.pc, making: !!S.gen.running }); }
+  // 「…できませんでした」と、やり直すボタン
+  function retryBar(text, again, label) {
+    var d = document.createElement('div'); d.className = 'sys';
+    d.innerHTML = '<span>' + Preview.esc(text) + '</span> <button type="button" class="btn outline">' + (label || 'もう一度') + '</button>';
+    d.querySelector('button').onclick = function () { d.remove(); again(); };
+    msgs.insertBefore(d, msgs.firstChild);
+    return d;
+  }
 
   // ---------------- 表示: ステータス ----------------
-  // 接続の状態は下の「待機中」などの文（setState）で伝える。ヘッダーに状態の表示は置かない
-  function setStatus() {}
+  // 接続の状態は下の「待機中」などの文（setState）で伝える
+  function setStatus() { tell(); }
   // 話す・入力する欄は、最初の接続を始めるまで出さない（idle）
   function setState(title, sub) {
     $('#composer').classList.remove('idle');
@@ -123,6 +127,7 @@
     if (role === 'ai') { b.pending = true; row.hidden = true; }
     msgs.appendChild(row);
     S.bubbles.push(b);
+    $('#btnNew').hidden = false;
     return b;
   }
   function paint(b) {
@@ -298,7 +303,8 @@
     setLinks(); renderStage();
     $('#btnStartLabel').textContent = '続きから話す';
     $('#btnStart').onclick = function () { connect(true); };
-    var w = $('#welcome'); if (w) msgs.appendChild(w);
+    // 会話の続きを始めるボタンと設定だけを、会話の下に置く
+    var w = $('#welcome'); if (w) { w.classList.add('again'); w.hidden = false; msgs.appendChild(w); }
     scrollDown(true);
   }
 
@@ -432,7 +438,7 @@
         else { input = mic; S.an_user = analyser(ctx().createMediaStreamSource(mic)); }
       }
       var pc = new RTCPeerConnection();
-      S.pc = pc;
+      S.pc = pc; tell();
       var audio = $('#remote');
       pc.ontrack = function (e) {
         var stream = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]);
@@ -518,6 +524,7 @@
     $('#orb').className = 'orb idle';
     S.muted = false; $('#btnMute').classList.remove('on'); $('#btnMute').setAttribute('aria-pressed', 'false'); $('#muteLabel').textContent = 'ミュート';
     S.vol = { duck: 1, gate: 1 }; $('#remote').volume = 1; $('#remote').muted = false;
+    tell();
   }
   function stopMeet() {
     try { S.meet && S.meet.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
@@ -569,6 +576,7 @@
     if (!S.ready || !S.an_user || !S.an_ai || S.mode === 'demo') return;
     var u = S.muted ? 0 : level(S.an_user), a = level(S.an_ai), now = Date.now();
     if (u > 0.15) S.userLoudAt = now;
+    if (a > 0.04 && !listenOnly()) S.lastAiLoudAt = now; // 画面が隠れている間は、メーター（描画に合わせて動く）の代わりにここで検出する
     if (u > 0.15 && a > 0.03) { duck.hot++; duck.quietSince = 0; } else { duck.hot = 0; if (!duck.quietSince) duck.quietSince = now; }
     if (!duck.on && duck.hot >= 2) { duck.on = true; S.vol.duck = 0.25; applyVol(); }
     if (duck.on && duck.quietSince && now - duck.quietSince > 700) { duck.on = false; S.vol.duck = 1; applyVol(); }
@@ -827,19 +835,11 @@
     if (!listenOnly()) think('ユーザーがキーボードで次のように入力しました：「' + v + '」。これに声で自然に返答してください。');
     $('#txt').value = ''; $('#btnSend').disabled = true; persist();
   };
-  // ヘッダーの「02 ヒアリング」「03 資料作成」: スマホでは会話と資料を切り替える（PCでは両方が並ぶ）
-  document.querySelectorAll('button[data-pane]').forEach(function (b) {
-    b.onclick = function () { showPane(b.dataset.pane); };
-  });
-  function showPane(p) {
-    $('#main').dataset.pane = p;
-    document.querySelectorAll('button[data-pane]').forEach(function (x) {
-      x.classList.toggle('on', x.dataset.pane === p);
-      if (x.dataset.pane === p) x.setAttribute('aria-current', 'step'); else x.removeAttribute('aria-current');
-    });
-  }
-  function docsUpdated() {}
-  if (QS.get('pane') === 'docs') showPane('docs');
+  // 02 ヒアリング＝会話、03 資料作成＝資料。PCでは両方が並び（開いている方を広くする）、スマホでは切り替わる。
+  // 切り替えはスタジオのヘッダーから（setPane）。この画面から動かしたとき（showPane）は、ヘッダーに伝える
+  function setPane(p) { $('#main').dataset.pane = p; }
+  function showPane(p) { setPane(p); HOST.show(PID, p === 'docs' ? 3 : 2); }
+  $('#toProto').onclick = function () { HOST.build(PID); };
   document.querySelectorAll('.seg button').forEach(function (b) {
     b.onclick = function () {
       S.view = b.dataset.view;
@@ -883,9 +883,9 @@
         if (S.pc || S.ready || S.gen.running) { toast('会話中・作成中は開けません。終了してから開いてください'); return; }
         if (btn.dataset.project && btn.dataset.project !== PID) {
           if (S.convId && hasUserTalk()) await doSave();
-          location.href = './?p=' + encodeURIComponent(btn.dataset.project) + '&c=' + encodeURIComponent(btn.dataset.open); return;
+          HOST.open(btn.dataset.project, btn.dataset.open); return;
         }
-        btn.disabled = true; btn.textContent = '開いています…';
+        btn.disabled = true; btn.textContent = '開いています';
         try {
           var d;
           if (btn.dataset.local) { d = store('lh_c_' + btn.dataset.local); d.saveNow = true; }
@@ -897,12 +897,31 @@
     });
   };
   $('#histClose').onclick = function () { $('#histBox').hidden = true; };
-  $('#btnNew').onclick = async function () {
-    if (S.ready || S.gen.running) { toast('会話中・作成中は新しく始められません。終了してから押してください'); return; }
-    if (S.convId && hasUserTalk()) await doSave();
-    store(key('lh_last'), null); location.reload();
+  $('#btnNew').onclick = function () {
+    if (S.pc || S.ready || S.gen.running) { toast('会話中・作成中は新しく始められません。終了してから押してください'); return; }
+    $('#newBox').hidden = false; $('#newGo').focus();
   };
-  $('#btnNew2').onclick = function () { $('#btnNew').onclick(); };
+  $('#newClose').onclick = $('#newCancel').onclick = function () { $('#newBox').hidden = true; };
+  $('#newGo').onclick = async function () {
+    this.disabled = true; this.textContent = '保存しています';
+    if (S.convId && hasUserTalk()) await doSave();
+    // 新しく始めたあとは、できている資料の会話を自動では開かない
+    store(key('lh_last'), null); store(key('lh_new'), 1); location.reload();
+  };
+  // 小窓は、暗い部分のクリックと Esc でも閉じる
+  document.querySelectorAll('.overlay').forEach(function (o) {
+    o.addEventListener('click', function (e) { if (e.target === o) o.hidden = true; });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') document.querySelectorAll('.overlay').forEach(function (o) { o.hidden = true; });
+  });
+  // スタジオがこの枠を外すとき: 会話を保存し、マイクと接続を止める
+  function leave() {
+    if (S.convId && hasUserTalk()) api('conv.save', convPayload(), { timeout: 90000 }).catch(function () { });
+    if (S.dc) S.closing = true;
+    send({ type: 'session.close' });
+    stopMeet(); cleanup();
+  }
 
   // ---------------- 会話中の下書き ----------------
   setInterval(function () {
@@ -985,7 +1004,7 @@
     if (!transcriptText().trim()) { toast('まだ会話がありません'); return; }
     ensureConv();
     S.gen = { running: true, stage: 'reason', t0: Date.now(), slideDone: 0, slideTotal: 0, docDone: false, effort: $('#effort').value };
-    if (matchMedia('(max-width: 900px)').matches) docsUpdated(); else showPane('docs');
+    if (!matchMedia('(max-width: 900px)').matches) showPane('docs');
     S.genFrom = transcriptText().length;
     if (S.final) { S.final = null; S.thumbs = []; }
     renderStage();
@@ -1062,7 +1081,9 @@
     if (!S.ready) setState('資料ができあがりました', '右上の「Googleスライド」「Googleドキュメント」から開けます');
     notifyDone('資料ができあがりました。「' + title + '」の要件定義書とスライドを、画面右上のボタンから開けます。');
     sysMsg('資料が完成しました：' + title + '・スライド ' + (st.pages || st.slideTotal || '') + 'ページ');
-    $('#toProto').hidden = false;
+    $('#toProto').hidden = false; store(key('lh_new'), null);
+    if (!S.ready) showPane('docs');
+    HOST.done(PID);
   }
   function genFailed(msg) {
     console.error(msg);
@@ -1102,18 +1123,17 @@
       for (var i = others.length - 1; i >= 0; i--) {
         try {
           var st = await api('gen.status', { id: others[i].id }, { timeout: 60000 });
-          if (st.step === 'done') { toast('「' + (st.title || '前の会話') + '」の資料ができあがりました。「履歴」から開けます', 9000); sysMsg('前の会話「' + (st.title || '') + '」の資料ができあがりました。履歴から開けます'); others.splice(i, 1); }
+          if (st.step === 'done') { toast('「' + (st.title || '前の会話') + '」の資料ができあがりました。「会話の履歴」から開けます', 9000); sysMsg('前の会話「' + (st.title || '') + '」の資料ができあがりました。会話の履歴から開けます'); others.splice(i, 1); }
           else if (st.step === 'error' || st.step === 'none') others.splice(i, 1);
         } catch (e) { }
       }
       if (!others.length) clearInterval(timer);
     }, 30000);
   }
+  function showLink(sel, u) { var a = $(sel); u = safeUrl(u); if (u) { a.href = u; a.setAttribute('aria-disabled', 'false'); } }
   function setLinks() {
-    var a = $('#openSlides'), d = $('#openDoc'), f = S.final || {};
-    if (safeUrl(f.slidesUrl)) { a.href = f.slidesUrl; a.setAttribute('aria-disabled', 'false'); }
-    if (safeUrl(f.docUrl)) { d.href = f.docUrl; d.setAttribute('aria-disabled', 'false'); }
-    if (safeUrl(S.convUrl)) { var l = $('#openLog'); l.href = S.convUrl; l.setAttribute('aria-disabled', 'false'); }
+    var f = S.final || {};
+    showLink('#openSlides', f.slidesUrl); showLink('#openDoc', f.docUrl); showLink('#openLog', S.convUrl);
   }
 
   // ---------------- 右ペインの描画 ----------------
@@ -1139,15 +1159,7 @@
       var s = document.createElement('span'), i = document.createElement('i');
       s.textContent = a.label; i.style.setProperty('--v', v + '%'); s.appendChild(i); cov.appendChild(s);
     });
-    // 工程の表示（02 ヒアリング → 03 資料作成 → 04 試作・修正）
-    var done = g.stage === 'done' && !S.gen.running;
-    var making = !done && (S.gen.running || ['reason', 'build', 'finish'].indexOf(g.stage) >= 0);
-    stageState($('#st2'), making || done ? 'done' : 'now');
-    stageState($('#st3'), done ? 'done' : making ? 'now' : 'todo');
-    stageState($('#st4'), done ? 'now' : 'todo');
-  }
-  function stageState(el, state) {
-    ['done', 'now', 'todo'].forEach(function (c) { el.classList.toggle(c, c === state); });
+    tell();
   }
 
   function renderAll(spec, isFinal) {
@@ -1173,7 +1185,6 @@
     });
     Preview.mount($('#doc'), Preview.docHTML(spec, { date: today(), final: isFinal }));
     renderStage();
-    docsUpdated();
   }
   function setThumb(i, url) {
     var card = $('#slides').children[i];
@@ -1212,39 +1223,51 @@
     var server = CTX.latest && !(last && last.id === CTX.latest.id) ? CTX.latest : null;
     if (!last || Date.now() - last.at > 24 * 3600 * 1000 || !last.bubbles || !last.bubbles.length) last = null;
     if (last && server && server.at <= last.at) server = null;
+    // 資料ができている案件は、その会話と資料をそのまま表示する
+    var made = CTX.hearing && CTX.hearing.convId;
+    if (made && !store(key('lh_new')) && (!last || last.id === made)) return showMade(made);
     if (!last && !server) return;
-    var w = $('#welcome');
-    var bar = document.createElement('div'); bar.className = 'sys';
     var when = last ? new Date(last.at).toLocaleString('ja-JP') : server.updated;
-    bar.innerHTML = '<span>前回の会話が残っています　' + Preview.esc(when) + '</span> <button class="ghost light">表示する</button>';
-    w.parentNode.insertBefore(bar, w);
-    bar.querySelector('button').onclick = async function () {
+    retryBar('前回の会話が残っています　' + when, async function () {
       if (last) {
-        bar.remove();
         loadConversation(last);
         if (!last.url) queueSave(0);
         resumeJob(true);
         return;
       }
-      this.disabled = true;
-      try { await openServer(server.id); bar.remove(); }
-      catch (e) { this.disabled = false; toast('開けませんでした：' + e.message, 8000); }
-    };
+      try { await openServer(server.id); }
+      catch (e) { toast('開けませんでした：' + e.message, 8000); }
+    }, '表示する');
   }
-  // サーバーに保存された会話を開く（履歴のほかの案件・前回の会話・?c=）
-  async function openServer(id) {
+  async function showMade(id) {
+    var w = $('#welcome'); w.hidden = true;
+    $('#slides').innerHTML = $('#doc').innerHTML = '<div class="empty">資料を読み込んでいます</div>';
+    var wait = document.createElement('div'); wait.className = 'sys'; wait.innerHTML = '<span>会話を読み込んでいます</span>';
+    msgs.insertBefore(wait, w);
+    try { await openServer(id, true); wait.remove(); }
+    catch (e) {
+      wait.remove(); w.hidden = false; emptyPreview();
+      if (S.convId) return;
+      retryBar('会話を読み込めませんでした：' + e.message, function () { showMade(id); });
+    }
+  }
+  // サーバーに保存された会話を開く（履歴のほかの案件・前回の会話・?c=）。quiet: 工程を開いただけのとき。資料の作成は始めない
+  async function openServer(id, quiet) {
     var r = await api('conv.get', { id: id }, { timeout: 60000 });
-    if (r.project && r.project !== PID) { location.replace('./?p=' + encodeURIComponent(r.project) + '&c=' + encodeURIComponent(id)); return; }
+    if (r.project && r.project !== PID) { HOST.open(r.project, id); return; }
+    if (S.pc) return;
     var d = r.data; d.url = r.url;
     loadConversation(d);
-    sysMsg((d.title ? '「' + d.title + '」の' : '') + '会話を開きました。「続きから話す」で会話を続けられます');
-    resumeJob(true);
+    if (!quiet) sysMsg((d.title ? '「' + d.title + '」の' : '') + '会話を開きました。「続きから話す」で会話を続けられます');
+    resumeJob(!quiet);
   }
 
   emptyPreview();
   renderStage();
   if (!window.RTCPeerConnection || !navigator.mediaDevices) toast('このブラウザは音声会話に対応していません。Chromeなどの最新ブラウザで開いてください。', 9000);
-  initAuth().then(function (ok) { if (ok) { restore(); watchOtherJobs(); } });
-  // 動作確認用
-  window.__lh = { S: S, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest };
+  setPane(HOST.pane());
+  async function begin() { if (await openContext()) { restore(); watchOtherJobs(); } }
+  begin();
+  // スタジオから使う: pane（表示の切り替え）・leave（枠を外す前）。ほかは動作確認用
+  window.__lh = { pane: setPane, leave: leave, S: S, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest };
 })();

@@ -18,7 +18,7 @@ function artifacts() {
  ${
    b.plan
      ? `<h3>作業手順書</h3><p>全${esc(b.plan.steps.length)}手順</p>
- ${artifactList(b)}<ol class="miniGuide">${b.plan.steps.map((s) => `<li><strong>${esc(s.title)}</strong><p>${esc(s.action)}</p><small>確認　${esc(s.check)}</small></li>`).join('')}</ol>`
+ ${artifactList(b)}<ol class="miniGuide">${b.plan.steps.map((s) => `<li><strong>${esc(s.title)}</strong>${proseHTML(s.action)}<small>確認　${esc(s.check)}</small></li>`).join('')}</ol>`
      : ''
  }
  <hr><div class="exports">${exportRows()}</div><div class="fileRow">${button('appDownload', 'HTMLを保存', 'download', 'outline')}</div>${googleLinks()}
@@ -51,14 +51,14 @@ function stepGuide() {
  <div class="guideHead"><h2>作業手順書</h2>
  <div class="actions"><span>${completed} / ${total}</span>${button('planZip', '手順書とコードを保存', 'download', 'text')}</div>
  <progress value="${completed}" max="${total}"></progress></div>
- <p class="guideLead">${esc(b.changes)}</p>${artifactList(b)}${workLinks(manual.target)}
+ <details class="guideLead"><summary>${ic('chevron-right', 16)}試作品でできること</summary>${proseHTML(b.changes)}</details>${artifactList(b)}${workLinks(manual.target)}
  <div class="stepList">${manual.steps
    .map((s, i) => {
      const ix = manual.files.findIndex((f) => s.file === f.name);
      return `<article class="guideStep card ${p.done[i] ? 'ok' : i === current ? 'next' : ''}">
   <details ${i === current ? 'open' : ''}><summary><span class="stepCircle">${p.done[i] ? ic('check', 16) : two(i + 1)}</span><b>${esc(s.title)}</b>${ic('chevron-right', 15)}</summary>
-  <div class="stepBody"><p>${esc(s.action)}</p>
-  <small>確認</small><p>${esc(s.check)}</p><div class="stepTools">
+  <div class="stepBody">${proseHTML(s.action)}
+  <small>確認</small>${proseHTML(s.check)}<div class="stepTools">
   ${ix >= 0 ? button('inspectCode:' + ix, esc(s.file), 'code-xml', 'text') : ''}
   ${button('ask:' + i, 'AIに相談', 'messages-square', 'text')}</div>
   <label class="doneLine"><input type="checkbox" data-done="${i}" ${p.done[i] ? 'checked' : ''} ${delivered() ? 'disabled' : ''}>確認済み</label></div></details></article>`;
@@ -89,12 +89,11 @@ function consultation(index, question = '') {
    .filter((a) => a.index === index)
    .map(
      (a) =>
-       `<div class="user"><div class="bubble">${esc(a.question)}</div></div><div class="bubble">${esc(a.reply)}</div>`,
+       `<div class="user"><div class="bubble">${esc(a.question)}</div></div><div class="bubble">${proseHTML(a.reply)}</div>`,
    )
    .join('')}</div>
- <textarea id="askText" rows="3" maxlength="4000" placeholder="どの操作で何が起きたか" aria-label="相談内容">${esc(question)}</textarea>
- <p role="alert" id="adviceError"></p>
- <div class="actions">${button('close', '手順に戻る', 'arrow-left')}${readyForAI() ? button('question:' + index, '相談', 'arrow-up', 'primary') : button('enableClaude', 'Claudeを設定', 'settings-2', 'primary')}</div></div>`,
+ <div class="editor"><textarea id="askText" rows="1" maxlength="4000" placeholder="どの操作で何が起きたか" aria-label="相談内容">${esc(question)}</textarea>${readyForAI() ? tool('question:' + index, 'arrow-up', '送信', 'primary send') : ''}</div>
+ <p role="alert" id="adviceError"></p>${readyForAI() ? '' : `<div class="rightend">${button('enableClaude', 'Claudeを設定', 'settings-2', 'primary')}</div>`}</div>`,
     'advisor',
   );
   $('#adviceLog').scrollTop = $('#adviceLog').scrollHeight;
@@ -109,7 +108,7 @@ function askTeam() {
     `<div class="requestForm">
  <h3 class="rqLead">仕上げたいところ</h3>
  <div class="rqOptions">${TEAM_OPTIONS.map((s, i) => `<label>${ic(OPTION_ICONS[i] || 'ellipsis', 24)}<input type="checkbox" value="${i}" ${selected.preferences?.includes(i) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>
- <label class="field">ご希望<textarea id="wishes" rows="3" maxlength="3000" placeholder="例　営業部の5人で共有し、他人の案件は編集不可">${esc(selected.notes || '')}</textarea></label>
+ <label class="field">ご希望<textarea id="wishes" rows="1" maxlength="3000" placeholder="例　営業部の5人で共有し、他人の案件は編集不可">${esc(selected.notes || '')}</textarea></label>
  <p id="surveyError" role="alert"></p><div class="actions">${button('close', '戻る', 'arrow-left')}${button('submitRequest', '送信', 'arrow-up', 'primary')}</div></div>`,
     'survey',
   );
@@ -121,16 +120,16 @@ function offlineNotes(source, label) {
  <meta http-equiv="Content-Security-Policy" content="default-src 'none';frame-src 'self' data: blob:;script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:;img-src data: blob:;base-uri 'none';form-action 'none'">
  <title>${esc(p.title)}　${artifact}｜ダレデモマスター</title>
  <style>
- *{box-sizing:border-box}body{margin:0;color:#000;font:14px/1.75 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;word-break:auto-phrase}header{background:#fff;border-bottom:1px solid #c0e4ff;display:flex;gap:16px;align-items:center;height:60px;padding:0 24px;flex:none;min-width:0}
+ *{box-sizing:border-box}body{margin:0;color:#000;font:14px/1.75 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;word-break:auto-phrase}header{background:#fff;border-bottom:1px solid #ccc;display:flex;gap:16px;align-items:center;height:60px;padding:0 24px;flex:none;min-width:0}
  .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}.brand em{font-style:normal;color:#0055ad}
  h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:15px;font-weight:600;border-left:1px solid #ccc;padding:0 0 0 16px}
  .rev{font-size:13px;white-space:nowrap;color:#626264}.mode{margin-left:auto;color:#626264;display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap}
  iframe{border:0;display:block;flex:1 1 auto;width:100%;min-height:0;background:#fff}
- button,textarea{font:inherit}button{background:#fff;color:#000;border:1px solid #666;border-radius:10px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:nowrap;transition:border-color .16s,color .16s,background-color .16s}
+ button,textarea{font:inherit}button{background:#fff;color:#000;border:1px solid #666;border-radius:4px;padding:8px 16px;min-height:44px;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:nowrap;transition:border-color .16s,color .16s,background-color .16s}
  button:hover{border-color:#0055ad;color:#0055ad}button:focus-visible,textarea:focus-visible{outline:2px solid #008bf2;outline-offset:2px}#openNote{font-size:14px;flex:none}
- dialog{width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 32px);border:0;border-radius:20px;padding:24px;color:#000}dialog::backdrop{background:#c0e4ff}
+ dialog{width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 32px);border:0;border-radius:4px;padding:24px;color:#000}dialog::backdrop{background:rgb(0 0 0/50%)}
  h2{font-size:18px;margin:0}p{margin:12px 0;font-size:14px;line-height:1.75}
- .actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}textarea{border-radius:10px;padding:12px;width:100%;min-height:132px;resize:vertical;color:inherit;font-size:16px;line-height:1.75;border:1px solid #666}
+ .actions{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}textarea{border-radius:4px;padding:12px;width:100%;min-height:132px;max-height:50vh;resize:none;field-sizing:content;color:inherit;font-size:16px;line-height:1.75;border:1px solid #666}
  #dl{background:#0055ad;color:#fff;border-color:#0055ad}#dl:hover{background:#00234b;border-color:#00234b;color:#fff}#msg{color:#0055ad;min-height:24px;margin:4px 0 8px}#hide{font-size:22px;width:44px;height:44px;border:0;line-height:1}
  @media(prefers-reduced-motion:reduce){button{transition:none}}
  @media(max-width:720px){header{height:56px;padding:0 12px;gap:8px}h1{font-size:13px;padding-left:8px}.brand{font-size:17px;gap:4px}.brand svg{width:24px}.rev{display:none}.mode{display:none}#openNote{margin-left:auto;font-size:13px;padding:0 12px}textarea{font-size:16px}}

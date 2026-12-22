@@ -34,7 +34,7 @@ function settings(tab = '', message = '') {
 async function handleLink(el) {
   const [cmd, arg] = el.dataset.link.split(':');
   if (cmd === 'tab') return settings(arg);
-  if (['saveKey', 'removeKey', 'saveSettings'].includes(cmd)) return adminLink(cmd, arg);
+  if (['saveKey', 'removeKey', 'dropKey', 'saveSettings'].includes(cmd)) return adminLink(cmd, arg);
 }
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-link]');
@@ -64,6 +64,7 @@ document.addEventListener(
     if (e.target.id === 'dialog' && !e.target.open) {
       e.target.replaceChildren();
       modalKind = '';
+      shade();
     }
   },
   true,

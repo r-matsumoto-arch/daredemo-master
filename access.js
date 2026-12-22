@@ -25,6 +25,11 @@ const FEATURES = [
 function lockedScreen(state = loginState, note = state === loginState ? loginNote : '') {
   loginState = state;
   loginNote = note;
+  page = '';
+  talkClose();
+  $('#talk').classList.add('away');
+  $('#main').hidden = false;
+  shade();
   $('#bar').className = 'appbar';
   $('#bar').innerHTML = '<div class="barrow">' + logo() + '</div>';
   const line =
@@ -43,7 +48,7 @@ function lockedScreen(state = loginState, note = state === loginState ? loginNot
   <h1>業務効率化システムを、<wbr>誰でも簡単に開発。</h1>
   <ul class="features">${FEATURES.map(([f, i]) => '<li>' + stepIcon(i) + '<span>' + f + '</span></li>').join('')}</ul>
   <div class="loginForm">${actions}<p id="loginError" role="alert">${esc(line)}</p></div></div>
-  <div class="card visual" inert aria-hidden="true">${flowList(false)}</div></section>`;
+  <div class="card visual" inert aria-hidden="true"><h2 class="band">開発の流れ</h2>${flowList(false)}</div></section>`;
 }
 function autoTarget() {
   let s = [p.title, p.brief, p.spec?.headline || '', ...(p.spec?.sections || [])].join('\n');
@@ -108,67 +113,154 @@ function inboxItem(x) {
     status: String(x.status || ''),
   };
 }
+const REPLY_DAYS = 7;
+const dueOf = (x) => x.at + REPLY_DAYS * 86400000;
+const late = (x) => x.status !== TEAM_STATUSES.at(-1) && Date.now() > dueOf(x);
+const day = (t) => new Date(t).toLocaleDateString('ja-JP');
+// Filters of the list, by number: 0 all, 1–3 the statuses, 4 past the reply date.
+let desk = { filter: 0, query: '', wait: false, error: '' };
+const deskFilters = () => [
+  ['すべて', () => true],
+  ...TEAM_STATUSES.map((t) => [t, (x) => x.status === t]),
+  ['返信目安を過ぎた', late],
+];
+// Short names of the choices on the request form, in the order of TEAM_OPTIONS.
+const OPTION_SHORT = ['デザイン', 'ほかの人と使う', 'セキュリティ', '外部サービス連携', 'その他'];
+const TILE_ICONS = ['', 'mail', 'wrench', 'circle-check', 'calendar-days'];
+const statusTag = (s) => `<span class="tag s${Math.max(0, TEAM_STATUSES.indexOf(s))}">${esc(s)}</span>`;
+// 管理画面 (admins): the requests to the AI team at a glance. A screen of its own under the usual header.
 async function openInbox(receipt) {
   if (!config.admin) throw Error('管理者のみ利用できます。');
-  pop('AIチーム管理', '<div class="deskWait">読み込み中</div>', 'desk', true);
-  const node = $('.deskWait');
-  inboxData = null;
+  close();
+  page = 'desk';
+  desk = { filter: 0, query: '', wait: true, error: '' };
+  render();
+  window.scrollTo(0, 0);
   try {
     const list = await call('team.inbox');
     inboxData = { items: (Array.isArray(list) ? list : list?.items || []).map(inboxItem) };
   } catch (e) {
-    if (node.isConnected) node.innerHTML = '<p class="actionError">' + esc(e.message) + '</p>';
-    return;
+    desk.error = e.message;
   }
-  if (!node.isConnected) return;
-  const { items } = inboxData;
-  dialog.classList.add('deskMode');
-  $('.modalbody', dialog).innerHTML = `<div class="desk">
- <div class="deskTop"><h2>仕上げの依頼</h2><p class="count"><b>${items.length}</b> 件</p></div>
- <div class="deskTools"><input type="search" id="queueSearch" aria-label="依頼を検索" placeholder="案件名・依頼者・受付番号"><select id="queueFilter" aria-label="対応状況"><option value="">すべて</option>${TEAM_STATUSES.map((t) => '<option>' + esc(t) + '</option>').join('')}</select></div>
- <div class="deskList"><div class="deskItems" aria-label="依頼一覧"></div><section id="deskDetail"></section></div></div>`;
-  const draw = () => {
-    const query = $('#queueSearch').value.toLowerCase(),
-      filter = $('#queueFilter').value;
-    const data = items
-      .map((x, i) => ({ ...x, i }))
-      .filter(
-        (x) =>
-          (!filter || x.status === filter) &&
-          [x.title, x.email, x.receipt].join(' ').toLowerCase().includes(query),
-      );
-    $('.deskItems').innerHTML = data.length
-      ? data
-          .map(
-            (x) =>
-              `<button class="queueItem" data-action="queueRow:${x.i}"><span><small>${esc(new Date(x.at).toLocaleDateString('ja-JP'))}　#${esc(x.receipt)}</small><small class="qstate">${esc(x.status)}</small></span><strong>${esc(x.title)}</strong><small>${esc(x.email)}</small></button>`,
-          )
-          .join('')
-      : '<p class="emptyList">依頼はありません。</p>';
-    if (data.length) detail(data[0].i);
-    else $('#deskDetail').innerHTML = '';
-  };
-  $('#queueSearch').oninput = draw;
-  $('#queueFilter').onchange = draw;
-  draw();
-  const asked = receipt ? items.findIndex((x) => x.receipt === receipt) : -1;
+  desk.wait = false;
+  if (page !== 'desk') return;
+  drawDesk();
+  const asked = receipt && inboxData ? inboxData.items.findIndex((x) => x.receipt === receipt) : -1;
   if (asked >= 0) detail(asked);
+}
+function drawDesk() {
+  const el = $('#main');
+  const items = inboxData?.items || [];
+  const filters = deskFilters();
+  const count = (n) => items.filter(filters[n][1]).length;
+  el.className = 'desk';
+  const typing = document.activeElement?.id === 'queueSearch';
+  el.innerHTML = `<h1>管理画面</h1>
+ <div class="tiles">${[1, 2, 3, 4]
+   .map(
+     (n) =>
+       `<button type="button" class="tile ${n === 4 && count(4) ? 'late' : ''}" data-action="deskFilter:${n}" aria-pressed="${desk.filter === n}"><span>${ic(TILE_ICONS[n], 20)}${esc(filters[n][0])}</span><b>${inboxData ? count(n) : '–'}<small>件</small></b></button>`,
+   )
+   .join('')}</div>
+ <section class="card requests" aria-label="仕上げの依頼"><h2 class="band">仕上げの依頼</h2>
+ <div class="toolrow deskTools"><div class="switch" role="group" aria-label="対応状況">${filters
+   .slice(0, 4)
+   .map(
+     ([name], n) =>
+       `<button type="button" data-action="deskFilter:${n}" class="${desk.filter === n ? 'on' : ''}" aria-pressed="${desk.filter === n}">${esc(name)}</button>`,
+   )
+   .join('')}</div><input type="search" id="queueSearch" value="${esc(desk.query)}" aria-label="依頼を検索" placeholder="案件名・依頼者・受付番号"></div>
+ <div class="deskItems"></div></section>
+ <div class="deskSide">
+ <section class="card"><h2 class="band">週ごとの依頼</h2>${weekChart(items)}</section>
+ <section class="card"><h2 class="band">仕上げの希望</h2>${wishChart(items)}</section>
+ <section class="card"><h2 class="band">AIのキー</h2><div class="rows">${[
+   ['OpenAI', config.openai],
+   ['Claude', config.claude],
+ ]
+   .map(
+     ([name, ok]) =>
+       `<button type="button" class="rowlink" data-action="keys"><span>${name}</span><small class="${ok ? '' : 'late'}">${ok ? '登録済み' : '未登録'}</small>${ic('chevron-right', 18)}</button>`,
+   )
+   .join('')}</div></section></div>`;
+  // Bar sizes go through CSSOM: the page allows no inline style attributes (CSP).
+  $$('[data-size]', el).forEach((x) => x.style.setProperty('--size', x.dataset.size + '%'));
+  $('#queueSearch').oninput = (e) => {
+    desk.query = e.target.value;
+    drawRequests();
+  };
+  if (typing) $('#queueSearch').focus();
+  drawRequests();
+}
+function drawRequests() {
+  const box = $('.deskItems');
+  if (!box) return;
+  const query = desk.query.toLowerCase(),
+    [, fits] = deskFilters()[desk.filter];
+  const list = (inboxData?.items || [])
+    .map((x, i) => ({ ...x, i }))
+    .filter((x) => fits(x) && [x.title, x.email, x.receipt].join(' ').toLowerCase().includes(query));
+  box.innerHTML = list.length
+    ? `<div class="queueHead" aria-hidden="true"><span>案件</span><span>受付</span><span>返信目安</span><span>状況</span></div>` +
+      list
+        .map(
+          (x) =>
+            `<button type="button" class="queueItem" data-action="queueRow:${x.i}"><span class="what"><strong>${esc(x.title)}</strong><small>${esc(x.email)}</small></span><span class="when"><i>受付</i>${esc(day(x.at))}</span><span class="when ${late(x) ? 'late' : ''}"><i>返信目安</i>${esc(day(dueOf(x)))}</span>${statusTag(x.status)}${ic('chevron-right', 18)}</button>`,
+        )
+        .join('')
+    : `<p class="emptyList">${desk.error ? esc(desk.error) : desk.wait && !inboxData ? '読み込んでいます' : '依頼はありません。'}</p>`;
+}
+// Requests received in each of the last eight weeks (Monday to Sunday).
+function weekChart(items) {
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const weeks = Array.from({ length: 8 }, (_, i) => {
+    const from = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7 * (7 - i));
+    const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7);
+    return { from, n: items.filter((x) => x.at >= +from && x.at < +to).length };
+  });
+  const top = Math.max(1, ...weeks.map((w) => w.n));
+  return `<ol class="weeks">${weeks
+    .map((w) => {
+      const name = w.from.getMonth() + 1 + '/' + w.from.getDate();
+      return `<li title="${name}の週　${w.n}件"><b>${w.n || ''}</b><span class="col" data-size="${Math.round((w.n / top) * 100)}"></span><small>${name}</small></li>`;
+    })
+    .join('')}</ol>`;
+}
+// How often each choice of the request form was picked.
+function wishChart(items) {
+  const rows = TEAM_OPTIONS.map((full, i) => ({ full, name: OPTION_SHORT[i] || full, n: items.filter((x) => x.options.includes(full)).length }));
+  const top = Math.max(1, ...rows.map((r) => r.n));
+  return `<ul class="wishes">${rows
+    .map(
+      (r) =>
+        `<li title="${esc(r.full)}　${r.n}件"><span>${esc(r.name)}</span><span class="bar" data-size="${Math.round((r.n / top) * 100)}"></span><b>${r.n}</b></li>`,
+    )
+    .join('')}</ul>`;
 }
 function detail(i) {
   const item = inboxData.items[i];
-  $$('.queueItem').forEach((e) => e.classList.toggle('picked', e.dataset.action === 'queueRow:' + i));
-  const due = new Date(item.at + 7 * 86400000).toLocaleDateString('ja-JP');
-  $('#deskDetail').innerHTML =
-    `<small>受付番号　${esc(item.receipt)}</small>
- <h2>${esc(item.title)}</h2><p>${esc(item.email)}<br>受付　${esc(new Date(item.at).toLocaleString('ja-JP'))}　返信目安　${esc(due)}</p><hr>
- <h3>仕上げの希望</h3><ul>${item.options.map((s) => '<li>' + esc(s) + '</li>').join('')}</ul>
- <p class="noteText">${esc(item.notes || '補足なし')}</p>${button('openFolder:' + i, 'フォルダを開く', 'folder-open', 'outline')}
- <div class="setupRow"><label for="newState">対応状況</label><select id="newState">${TEAM_STATUSES.map((s) => `<option ${s === item.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>${button('setState:' + i, '保存', 'check', 'primary')}</div><p class="linkFeedback" role="status" id="stateNotice"></p>`;
+  pop(
+    '依頼の内容',
+    `<h3 class="reqTitle">${esc(item.title)}</h3>
+ <dl class="facts"><dt>依頼者</dt><dd>${esc(item.email)}</dd><dt>受付</dt><dd>${esc(new Date(item.at).toLocaleString('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }))}</dd><dt>返信目安</dt><dd class="${late(item) ? 'late' : ''}">${esc(day(dueOf(item)))}</dd><dt>受付番号</dt><dd>${esc(item.receipt)}</dd>
+ <dt>仕上げの希望</dt><dd><ul>${item.options.map((s) => '<li>' + esc(s) + '</li>').join('')}</ul></dd>${item.notes ? `<dt>補足</dt><dd class="noteText">${esc(item.notes)}</dd>` : ''}</dl>
+ ${button('openFolder:' + i, 'フォルダを開く', 'folder-open', 'outline')}
+ <div class="setupRow"><label for="newState">対応状況</label><select id="newState">${TEAM_STATUSES.map((s) => `<option ${s === item.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>${button('setState:' + i, '保存', 'check', 'primary')}</div><p class="linkFeedback" role="status" id="stateNotice"></p>`,
+    'desk',
+  );
 }
-const deskCommands = ['inbox', 'queueRow', 'setState', 'openFolder'];
+const deskCommands = ['inbox', 'deskFilter', 'queueRow', 'setState', 'openFolder'];
 async function deskAction(a, i) {
   if (!config.admin) return;
   if (a === 'inbox') return openInbox();
+  if (a === 'deskFilter') {
+    // A tile pressed again shows everything.
+    desk.filter = desk.filter === i && i ? 0 : i;
+    drawDesk();
+    $(`[data-action="deskFilter:${i}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (a === 'queueRow') return detail(i);
   const b = $('[data-action="' + a + ':' + i + '"]', dialog);
   if (b && b.disabled) return;
@@ -176,9 +268,9 @@ async function deskAction(a, i) {
   const tab = a === 'openFolder' ? window.open('about:blank', '_blank') : null;
   if (b) b.disabled = true;
   try {
-    const { receipt } = inboxData.items[i];
+    const item = inboxData.items[i];
     if (a === 'openFolder') {
-      const { folderUrl: url } = await call('team.open', { receipt });
+      const { folderUrl: url } = await call('team.open', { receipt: item.receipt });
       if (!/^https:\/\/drive\.google\.com\//.test(url || '')) throw Error('フォルダを開けません。');
       if (tab) {
         tab.opener = null;
@@ -186,9 +278,15 @@ async function deskAction(a, i) {
       } else location.assign(url);
       return;
     }
-    await call('team.update', { receipt, status: $('#newState').value });
-    await openInbox(receipt);
-    if ($('#stateNotice')) $('#stateNotice').textContent = '保存しました。';
+    const status = $('#newState').value;
+    await call('team.update', { receipt: item.receipt, status });
+    item.status = status;
+    if (page === 'desk') drawDesk();
+    const note = $('#stateNotice');
+    if (note) {
+      note.classList.remove('invalid');
+      note.textContent = '保存しました。';
+    }
   } catch (e) {
     if (tab) tab.close();
     const msg = $('#stateNotice');

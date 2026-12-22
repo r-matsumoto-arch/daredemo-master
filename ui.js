@@ -8,7 +8,7 @@ const dialog = $('#dialog');
 let inputCache = '',
   smallPreview = false,
   modalKind = '';
-// Stages 2–3 run on the hearing page (/hearing?p=<id>). It writes p.hearing and p.spec when done.
+// Stages 2–3 are the hearing page, shown inside this one (talk.js). It writes p.hearing and p.spec when done.
 const hasHearing = () => !!p.hearing?.spec;
 const buildable = () => hasHearing() && !p.builds.length;
 const homeView = () => !p.builds.length && !hasHearing();
@@ -35,28 +35,28 @@ function prereq(n) {
     return allDone ? ['先に、AIチームに依頼してください。', 'stage:6', '06 仕上げの依頼へ'] : steps;
   return null;
 }
-// The stage whose screen is shown. Stages 02–03 live on the hearing page; here the studio shows 01.
-function viewedStage() {
-  const s = stageView || displayedStage();
-  return (s === 2 || s === 3) && !prereq(s) ? 1 : s;
-}
+// The stage whose screen is shown.
+const viewedStage = () => stageView || displayedStage();
 const homeLayout = () => homeView() || viewedStage() === 1;
 function stageNav() {
   const now = displayedStage(),
-    shown = viewedStage();
+    shown = page ? 0 : viewedStage();
   return `<nav class="stepnav" aria-label="工程"><ol>${STEPS.map((s, i) => {
     const n = i + 1;
-    const state = (n < now ? 'done' : n > now ? 'todo' : 'now') + (n === shown ? ' on' : '');
-    return `<li><button type="button" class="stage ${state}" data-action="stage:${n}" ${n === shown ? 'aria-current="step"' : ''} aria-label="${two(n)} ${s}${n < now ? ' 完了' : ''}"><span class="no">${two(n)}</span>${ic('check', 18).replace('<svg ', '<svg class="ck" ')}<span class="nm">${s}</span></button></li>`;
+    const state = (n < now ? 'done' : n > now || page ? 'todo' : 'now') + (n === shown ? ' on' : '');
+    // A conversation goes on while other stages are on screen: a microphone in place of the number.
+    const live = n === 2 && talk.live;
+    return `<li><button type="button" class="stage ${state}" data-action="stage:${n}" ${n === shown ? 'aria-current="step"' : ''} aria-label="${two(n)} ${s}${live ? ' 会話中' : n < now ? ' 完了' : ''}">${live ? ic('mic', 18) : `<span class="no">${two(n)}</span>${ic('check', 18).replace('<svg ', '<svg class="ck" ')}`}<span class="nm">${s}</span></button></li>`;
   }).join('')}</ol></nav>`;
 }
 // Two rows: brand, project and menu; then the seven stages (where you are, and a way to any of them).
+// It stays on screen everywhere: popups, 管理画面 and work in progress never cover it.
 // Settings exist only for admins. Everyone sees their own account, compactly.
 function bar() {
   $('#bar').className = 'appbar';
   $('#bar').innerHTML = `<div class="barrow">${logo()}
  ${p.id || p.step > 1 ? '<button type="button" data-action="rename" class="pj" title="案件名を変更"><span>' + esc(p.title) + '</span>' + ic('pencil', 16) + '</button>' : ''}
- <nav class="barnav" aria-label="メニュー">${config.admin && keysMissing() ? button('keys', '<span>APIキー</span>', 'key-round', 'primary keysEntry', 'aria-label="APIキー"') : ''}${config.admin ? button('inbox', '<span>AIチーム管理</span>', 'users', 'deskOpen', 'aria-label="AIチーム管理"') + button('settings', '<span>設定</span>', 'settings-2', 'linkEntry', 'aria-label="設定"') : ''}${button('history', '<span>履歴</span>', 'history', 'history', 'aria-label="履歴"')}${button('new', '<span>新規</span>', 'plus', 'outline new', 'aria-label="新規"')}<span class="me" title="${esc(config.email)}">${esc(config.email)}</span></nav></div>
+ <nav class="barnav" aria-label="メニュー">${config.admin && keysMissing() ? button('keys', '<span>APIキー</span>', 'key-round', 'primary keysEntry', 'aria-label="APIキー"') : ''}${config.admin ? button('inbox', '<span>管理画面</span>', 'clipboard-list', 'deskOpen', `aria-label="管理画面" ${page === 'desk' ? 'aria-current="page"' : ''}`) + button('settings', '<span>設定</span>', 'settings-2', 'linkEntry', 'aria-label="設定"') : ''}${button('history', '<span>履歴</span>', 'history', 'history', 'aria-label="履歴"')}${button('new', '<span>新規</span>', 'plus', 'outline new', 'aria-label="新規"')}<span class="me" title="${esc(config.email)}">${esc(config.email)}</span></nav></div>
  ${stageNav()}`;
 }
 // Stage 1 (and stages 2–3 until the hearing has produced its documents).
@@ -65,7 +65,7 @@ function startPanel() {
  <h1><label for="brief">やりたいこと</label></h1>
  <p class="say" id="briefHint">1文で簡潔に入力してください。<wbr>詳しい内容は、<wbr>AIがヒアリングで聞き取ります。</p></div>
  <div class="card start">
- <textarea id="brief" maxlength="6000" placeholder="例　問い合わせ対応を自動化したい" rows="2" aria-describedby="briefHint">${esc(p.brief)}</textarea>
+ <textarea id="brief" maxlength="6000" placeholder="例　問い合わせ対応を自動化したい" rows="1" aria-describedby="briefHint">${esc(p.brief)}</textarea>
  <div class="materials"><h2>資料</h2>
  <div id="composer" class="dropbox">
  <button class="dropMain" type="button" data-action="attach"><span class="fi">${ic('upload', 24)}</span><span>ここにファイルをドロップ</span></button>
@@ -88,11 +88,11 @@ function prereqBody(n, [text, action, label]) {
   return `<div class="hero"><h2 class="stagetitle">${stepIcon(n - 1)}${two(n)}　${STEPS[n - 1]}</h2></div><div class="card start"><p class="lead">${esc(text)}</p><div class="introGo">${go(action, esc(label))}</div></div>`;
 }
 function workflow() {
-  return `<div class="card map" id="map"><h2>開発の流れ</h2>${flowList(true, displayedStage())}</div>`;
+  return `<div class="card map" id="map"><h2 class="band">開発の流れ</h2>${flowList(true, displayedStage())}</div>`;
 }
 // Revision request box of stage 4.
 function compose(hint) {
-  return `<div class="editor short"><textarea maxlength="10000" rows="2" id="chat" aria-label="修正内容" placeholder="${esc(hint)}">${esc(inputCache)}</textarea>${tool('send', 'arrow-up', '送信', 'primary send')}</div>`;
+  return `<div class="editor"><textarea maxlength="10000" rows="1" id="chat" aria-label="修正内容" placeholder="${esc(hint)}">${esc(inputCache)}</textarea>${tool('send', 'arrow-up', '送信', 'primary send')}</div>`;
 }
 // Messages saved before 2026-12-22 start with a version number (v1　…), which the screen no longer shows.
 const plainText = (s) => String(s || '').replace(/^v\d+　/, '');
@@ -104,7 +104,7 @@ function renderMessages() {
     .filter((m) => m.stage === 4)
     .map(
       (m) =>
-        `<div class="msg ${m.role === 'user' ? 'user' : ''}">${m.role === 'user' ? '' : '<div class="by">' + mark() + 'ダレデモマスター</div>'}<div class="bubble">${esc(plainText(m.text))}</div></div>`,
+        `<div class="msg ${m.role === 'user' ? 'user' : ''}">${m.role === 'user' ? '' : '<div class="by">' + mark() + 'ダレデモマスター</div>'}<div class="bubble">${m.role === 'user' ? esc(plainText(m.text)) : proseHTML(plainText(m.text))}</div></div>`,
     )
     .join('');
   if (near) box.scrollTop = box.scrollHeight;
@@ -127,8 +127,8 @@ function leftStage() {
       case 5:
         if (stepMode()) return stepGuide();
         return `<div class="scroll section"><h2>残りの作業</h2><p>未完了 ${count}件</p>
- <div class="tasks">${p.tasks.map((t, i) => `<div class="task"><label><input type="checkbox" data-task="${i}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label><select aria-label="担当" data-owner="${i}">${['事業部', 'AIチーム', '情シス'].map((x) => '<option ' + (x === t.owner ? 'selected' : '') + '>' + x + '</option>').join('')}</select>${tool('delTask:' + i, 'x', '項目を削除')}</div>`).join('')}</div><div class="row"><input id="task" placeholder="新しい作業" aria-label="新しい作業" maxlength="300">${button('addTask', '追加', 'plus', 'outline')}</div>
- <div class="row">${button('request', '情シスへの依頼文', 'mail')}</div><h3><label for="notes">打ち合わせの記録</label></h3><textarea class="field" id="notes" rows="4">${esc(p.notes)}</textarea></div>
+ <div class="tasks">${p.tasks.map((t, i) => `<div class="task"><label><input type="checkbox" data-task="${i}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label><select aria-label="担当" data-owner="${i}">${['事業部', 'AIチーム', '情シス'].map((x) => '<option ' + (x === t.owner ? 'selected' : '') + '>' + x + '</option>').join('')}</select>${tool('delTask:' + i, 'x', '項目を削除')}</div>`).join('')}</div><div class="toolrow"><input id="task" placeholder="新しい作業" aria-label="新しい作業" maxlength="300">${button('addTask', '追加', 'plus', 'outline')}</div>
+ <div class="row">${button('request', '情シスへの依頼文', 'mail')}</div><h3><label for="notes">打ち合わせの記録</label></h3><textarea class="field tall" id="notes">${esc(p.notes)}</textarea></div>
  <div class="actions lower">${button('checkBack', '試作に戻る', 'arrow-left')}${go('checks', '管理・安全対策へ')}</div>`;
       case 6:
         return `<div class="scroll section"><h2>納品前の確認</h2>
@@ -136,7 +136,7 @@ function leftStage() {
  <div class="tasks">${p.checks.map((t, i) => `<div class="task"><label><input type="checkbox" data-check="${i}" ${t.done ? 'checked' : ''}><span>${esc(t.text)}</span></label></div>`).join('')}</div>
  <p>確認 ${p.checks.filter((t) => t.done).length} / ${p.checks.length}　・　未完了の作業 ${count}</p>
  ${count ? button('review', '残作業', 'list-checks', 'outline') : ''}
- <h3><label for="security">管理・安全対策の記録</label></h3><textarea class="field" id="security" rows="4">${esc(p.security || '')}</textarea></div><div class="actions lower">${button('review', '戻る', 'arrow-left')}${go('deliver', '次へ')}</div>`;
+ <h3><label for="security">管理・安全対策の記録</label></h3><textarea class="field tall" id="security">${esc(p.security || '')}</textarea></div><div class="actions lower">${button('review', '戻る', 'arrow-left')}${go('deliver', '次へ')}</div>`;
       case 7:
         return `<div class="scroll section"><div class="seal">${ic(p.delivered ? 'circle-check' : 'package-check', 32)}</div><h2>${p.delivered ? '納品を記録しました' : '引き渡しの準備ができました'}</h2>${p.delivered ? '<p>' + esc(new Date(p.delivered).toLocaleString('ja-JP')) + '</p>' : ''}
  ${button('pack', '納品一式をダウンロード', 'download', 'primary')}<div class="exports">${exportRows()}${button('appDownload', '<span>試作アプリ<small>HTML</small></span>', 'panels-top-left', 'export') + button('log', '<span>会話ログ<small>CSV</small></span>', 'messages-square', 'export')}</div>${googleLinks()}</div>
@@ -305,6 +305,9 @@ window.addEventListener('message', (event) => {
   download('\ufeff' + csv, nameFor('確認一覧.csv'), 'text/csv;charset=utf-8');
   notify(rows.length - 1 + '件をCSVに書き出しました。');
 });
+// What the right side shows. Unchanged between two stages: the panel stays, with what was typed into the prototype.
+const rightKey = () =>
+  JSON.stringify([p.id, view, buildIndex, p.builds.length, p.hearing?.updatedAt || 0, p.title, p.step === 4, stepMode()]);
 function renderRight() {
   let r = $('#right');
   if (!r) return;
@@ -312,6 +315,7 @@ function renderRight() {
   const top = r.dataset.view === view ? $('.scroll', r)?.scrollTop || 0 : 0;
   r.innerHTML = rightStage();
   r.dataset.view = view;
+  r.dataset.key = rightKey();
   r.className = homeLayout() ? 'base' : 'activepanel';
   if (p.step === 4 && p.builds.length && ['app', 'deck', 'doc'].includes(view)) {
     r.insertAdjacentHTML(
@@ -345,21 +349,34 @@ function switchPhone(key) {
 }
 function render() {
   if (!config.authenticated) return lockedScreen();
+  if (talk.id && talk.id !== p.id) talkClose();
   bar();
   const el = $('#main'),
     home = homeLayout(),
     shown = viewedStage(),
-    need = shown === 1 ? null : prereq(shown);
+    need = shown === 1 ? null : prereq(shown),
+    hearing = !page && !need && (shown === 2 || shown === 3);
+  el.hidden = hearing;
+  talkPlace(hearing ? shown : 0);
+  if (busy) drawBusy();
+  if (hearing) return;
+  if (page === 'desk') return drawDesk();
   el.className = (home ? 'home' : 'work') + ' mobile-' + phoneView;
-  el.innerHTML =
+  const html =
     (home
       ? ''
       : `<div class="mobiletabs switch" role="group" aria-label="表示"><button type="button" data-action="mobile:chat" class="${phoneView === 'chat' ? 'chosen' : ''}" aria-pressed="${phoneView === 'chat'}">${STEPS[shown - 1]}</button><button type="button" data-action="mobile:panel" class="${phoneView === 'panel' ? 'chosen' : ''}" aria-pressed="${phoneView === 'panel'}">${p.builds.length ? '試作品・資料' : '資料'}</button></div>`) +
-    (home ? (need ? `<section id="left" class="intro">${prereqBody(shown, need)}</section>` : startPanel()) : leftStage()) +
-    '<aside id="right"></aside>';
-  renderRight();
+    (home ? (need ? `<section id="left" class="intro">${prereqBody(shown, need)}</section>` : startPanel()) : leftStage());
+  const kept = $('#right', el);
+  if (!home && kept && kept.dataset.key === rightKey()) {
+    for (const x of [...el.children]) if (x !== kept) x.remove();
+    kept.insertAdjacentHTML('beforebegin', html);
+  } else {
+    el.innerHTML = html + '<aside id="right"></aside>';
+    renderRight();
+  }
+  growAll(el);
   renderMessages();
-  if (busy) drawBusy();
   // 05–07 share the work plan's screen: 05 shows its top, 06 and 07 the request part.
   if (!home && stepMode() && !need && (stageView || shown >= 6)) {
     const g = $('#guide');
@@ -367,28 +384,57 @@ function render() {
     else if (g && $('#handOff')) g.scrollTop = $('#handOff').offsetTop - g.offsetTop - 8;
   }
 }
+// Every popup: a white box over the dimmed screen, below the header. The header stays visible and usable.
+let popFrom = null;
 function pop(title, html, kind = '', wide = false) {
   modalKind = kind;
   dialog.className = wide ? 'wide' : '';
-  dialog.innerHTML = `<div class="modalhead"><h2>${esc(title)}</h2>${tool('close', 'x', '閉じる')}</div><div class="modalbody">${html}</div>`;
-  if (!dialog.open) dialog.showModal();
+  dialog.innerHTML = `<div class="modalhead"><h2 id="popTitle">${esc(title)}</h2>${tool('close', 'x', '閉じる')}</div><div class="modalbody">${html}</div>`;
+  if (!dialog.open) {
+    popFrom = document.activeElement;
+    dialog.tabIndex = -1;
+    dialog.show();
+    dialog.focus({ preventScroll: true });
+  }
+  growAll(dialog);
+  shade();
 }
 function close() {
   clearTimeout(celebration);
   if (dialog.open) dialog.close();
   modalKind = '';
+  shade();
+  if (popFrom?.isConnected && !busy) popFrom.focus({ preventScroll: true });
+  popFrom = null;
+}
+// The dimmed layer. What lies under it cannot be used.
+function shade() {
+  const over = dialog.open || !!busy;
+  $('#veil').hidden = !over;
+  $('#veil').classList.toggle('top', !!busy);
+  $('#main').inert = over;
+  $('#talk').inert = over || $('#talk').classList.contains('away');
+  $('#bar').inert = !!busy;
+  dialog.inert = !!busy;
 }
 function drawBusy() {
   $('#pending')?.remove();
-  $('#main').inert = !!busy;
-  $('#bar').inert = !!busy;
+  shade();
   if (!busy) return;
   let x = document.createElement('div');
   x.id = 'pending';
   x.setAttribute('role', 'status');
-  x.innerHTML = `<div class="pendingcard"><b class="say center">${esc(busy)}</b>${mark()}<span class="progress"></span></div>`;
+  x.innerHTML = `<div class="pendingcard">${mark()}<b>${esc(busy)}</b><span class="progress"></span></div>`;
   document.body.append(x);
 }
+// Text boxes start at one line (CSS min-height) and grow with their text. Browsers without field-sizing: here.
+const growsItself = CSS.supports('field-sizing', 'content');
+function grow(t) {
+  if (growsItself || !t.offsetParent) return;
+  t.style.setProperty('height', 'auto');
+  t.style.setProperty('height', t.scrollHeight + 2 + 'px');
+}
+const growAll = (el) => $$('textarea', el).forEach(grow);
 async function run(label, fn) {
   if (busy) return;
   busy = label;
@@ -429,11 +475,12 @@ function recents(list) {
 async function historyList() {
   pop(
     '履歴',
-    `<div class="actions"><input id="find" placeholder="案件を検索" aria-label="履歴を検索">${button('restore', '復元', 'upload', 'outline')}</div>
+    `<div class="toolrow"><input id="find" placeholder="案件を検索" aria-label="履歴を検索">${button('restore', '復元', 'upload', 'outline')}</div>
  <div id="recents">${recents(projectList)}</div>${p.id ? button('backup', 'JSONで保存', 'download') : ''}`,
     'history',
   );
   const box = $('#recents');
+  await saving.catch(() => {});
   const list = await listProjects();
   if (!box.isConnected) return;
   box.innerHTML = recents(list);
@@ -448,7 +495,7 @@ function request() {
   p.requestText ||= `お疲れ様です。\n「${p.title}」の試作を進めています。\n${cut(p.brief, 200)}\n\n下記についてご確認いただけますでしょうか。\n${ts || '・利用するサービスの接続方法と権限の申請手順'}\n\n検証用の環境と、必要な手続きについても教えていただけますと幸いです。\nよろしくお願いいたします。`;
   pop(
     '情シスへの依頼文',
-    `<textarea id="letter" rows="12" maxlength="6000" aria-label="依頼文">${esc(p.requestText)}</textarea><div class="rightend">${button('copyLetter', 'コピー', 'copy', 'primary')}</div>`,
+    `<textarea id="letter" maxlength="6000" aria-label="依頼文">${esc(p.requestText)}</textarea><div class="rightend">${button('copyLetter', 'コピー', 'copy', 'primary')}</div>`,
   );
   delaySave();
 }
@@ -476,7 +523,7 @@ function showFile(i) {
     `${f.limited ? '<p>抜粋</p>' : ''}${(f.sheets || []).map((t) => `<h3>${esc(t.name)}　${esc(t.count)}件</h3><div class="tablewrap"><table>${[t.columns, ...t.sample].map((cols) => '<tr>' + cols.map((x) => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('')}</table></div>`).join('')}${f.text ? '<pre>' + esc(f.text) + '</pre>' : ''}`,
   );
 }
-// Stage 1 → 2: save the project, then continue on the hearing page.
+// Stage 1 → 2: the hearing needs a saved project. One that has been saved before opens at once.
 async function begin() {
   if (uploading) throw Error('資料を読み込んでいます。');
   if (!p.brief.trim() && !p.files.length) {
@@ -487,31 +534,54 @@ async function begin() {
   if (!p.brief.trim()) p.brief = '「' + p.files[0].name + '」をもとに業務を改善したい。';
   const before = p.step;
   p.step = Math.max(p.step, 2);
-  try {
-    await save();
-  } catch (e) {
-    p.step = before;
-    throw e;
-  }
-  toHearing();
-}
-// Stage indicator 2/3, the menu and the build step all lead to the same hearing page.
-async function openHearing(pane = '') {
-  if (uploading) throw Error('資料を読み込んでいます。');
-  if (p.step < 2) return begin();
-  await save();
-  toHearing(pane);
-}
-function toHearing(pane = '') {
+  if (!p.id) {
+    const b = $('#main [data-action="begin"]');
+    if (b) {
+      b.disabled = true;
+      b.textContent = '保存しています';
+    }
+    try {
+      await save();
+    } catch (e) {
+      p.step = before;
+      render();
+      throw e;
+    }
+  } else save().catch((e) => notify(e.message, true));
   if (!p.id) throw Error('案件を保存できません。');
-  location.assign('hearing/?p=' + encodeURIComponent(p.id) + (pane === 'docs' ? '&pane=docs' : ''));
+  page = '';
+  stageView = displayedStage() === 2 ? 0 : 2;
+  render();
+  window.scrollTo(0, 0);
+}
+// The header's 02 and 03, the menu and the build step lead here. n: 2 conversation, 3 documents.
+async function openHearing(n = 2) {
+  if (uploading) throw Error('資料を読み込んでいます。');
+  if (p.step < 2 || !p.id) return begin();
+  if (dirty) save().catch((e) => notify(e.message, true));
+  page = '';
+  stageView = n === displayedStage() ? 0 : n;
+  render();
+  window.scrollTo(0, 0);
+}
+// From the finished hearing to the prototype (a newer hearing than the last version: offer to build again).
+function toBuild() {
+  page = '';
+  if (p.step === 5 && hearingNewer() && !delivered()) advance(4, defaultView());
+  else {
+    stageView = displayedStage() === 4 ? 0 : 4;
+    phoneView = 'chat';
+  }
+  render();
+  window.scrollTo(0, 0);
 }
 function installResult(kind, out, extra = {}) {
   if (['kit', 'rework'].includes(kind)) installBatch(out, extra);
 }
-async function openProject(id, wantBuild = false) {
+const fetchProject = (id) => Promise.all([readProject(id), call('team.status', { id })]);
+async function openProject(id, wantBuild = false, fetched = null) {
   if (dirty) await save();
-  const [data, request] = await Promise.all([readProject(id), call('team.status', { id })]);
+  const [data, request] = await (fetched || fetchProject(id));
   if (!data) throw Error('案件が見つかりません。');
   p = { ...newProject(), ...data, ai: true };
   savedShape = shape(data);
@@ -521,11 +591,11 @@ async function openProject(id, wantBuild = false) {
   nowStatus = '保存済み';
   smallPreview = false;
   close();
-  // The hearing page's "試作品をつくる" link: show the build step (rebuild offer when the hearing is newer).
-  if (wantBuild && p.step === 5 && hearingNewer() && !delivered()) p.step = 4;
   advance(p.step, defaultView());
   putLocal('last', p.id);
-  render();
+  if (wantBuild) toBuild();
+  else render();
+  talkWarm();
   // A build that was still running when the page closed: wait for it here.
   let old = null;
   try {
@@ -553,15 +623,22 @@ async function openProject(id, wantBuild = false) {
     });
   }
 }
+// A conversation is running: these would end it, so they ask first.
+const endsTalk = ['open', 'restore'];
+let afterTalk = '';
 async function act(command) {
   if (!command || busy) return;
-  let [a, key] = command.split(':'),
+  let [a, key, extra] = command.split(':'),
     i = Number(key),
     value = ($('#chat')?.value ?? inputCache).trim();
   try {
     if (a === 'send' && /(?:sk-|ya29\.|AIza)[\w.-]{18,}/.test(value))
       throw Error('入力からキーらしき文字列を取り除いてください。');
     if (uploading && ['begin', 'new', 'history', 'hearing'].includes(a)) throw Error('資料を読み込んでいます。');
+    if (talk.live && endsTalk.includes(a)) {
+      afterTalk = command;
+      return confirmBox('会話を終えますか？', 'ここまでの会話は保存されます。', 'endTalk', '終える');
+    }
     if (deskCommands.includes(a)) return await deskAction(a, i);
     if (studioCommands.includes(a)) return await studioActions(a, i);
     if (delivered() && ['build', 'adminBuild', 'backMock', 'review'].includes(a))
@@ -573,6 +650,11 @@ async function act(command) {
         return;
       case 'close':
         return close();
+      case 'endTalk':
+        talkClose();
+        close();
+        if (!afterTalk.startsWith('open')) render();
+        return await act(afterTalk);
       case 'more':
         return pop(
           '案件メニュー',
@@ -611,10 +693,20 @@ async function act(command) {
         close();
         break;
       case 'history':
-        if (dirty) await save();
+        if (dirty) save().catch((e) => notify(e.message, true));
         return await historyList();
-      case 'open':
-        return await openProject(key);
+      case 'open': {
+        const row = $('.rec [data-action="open:' + key + '"] small');
+        if (row) row.textContent = '開いています';
+        talkConv = extra || '';
+        try {
+          await openProject(key);
+        } finally {
+          if (row?.isConnected) row.textContent = '';
+        }
+        if (extra) await openHearing(2);
+        return;
+      }
       case 'delete':
         return confirmBox('この案件を削除しますか？', '元に戻せません。', 'remove:' + key, '削除');
       case 'remove': {
@@ -644,9 +736,31 @@ async function act(command) {
         return await historyList();
       }
       case 'new':
+        return confirmBox(
+          '新しい案件を始めますか？',
+          (talk.live ? '会話は終わります。' : '') + (p.id || p.brief.trim() ? 'いまの案件は、履歴から開けます。' : ''),
+          'startNew',
+          '始める',
+        );
+      case 'startNew': {
+        const b = $('[data-action="startNew"]', dialog);
+        if (dirty) {
+          if (b) {
+            b.disabled = true;
+            b.textContent = '保存しています';
+          }
+          try {
+            await save();
+          } catch (e) {
+            if (b) {
+              b.disabled = false;
+              b.textContent = '始める';
+            }
+            throw e;
+          }
+        }
         ticket = {};
         surveyForm = null;
-        if (dirty) await save();
         close();
         p = newProject();
         savedShape = '';
@@ -655,7 +769,9 @@ async function act(command) {
         inputCache = '';
         advance(1);
         render();
+        window.scrollTo(0, 0);
         return;
+      }
       case 'backup':
         close();
         return backup();
@@ -682,10 +798,11 @@ async function act(command) {
         close();
         return await openHearing();
       case 'stage':
-        // The header's stages (and the flow on the first screen). 02–03 open the hearing page.
+        // The header's stages (and the flow on the first screen). Each shows its screen at once.
         if (!(i >= 1 && i <= 7)) return;
         close();
-        if ((i === 2 || i === 3) && !prereq(i)) return await openHearing(i === 3 ? 'docs' : '');
+        if ((i === 2 || i === 3) && !prereq(i)) return await openHearing(i);
+        page = '';
         stageView = i === displayedStage() ? 0 : i;
         phoneView = 'chat';
         render();
@@ -826,7 +943,7 @@ async function act(command) {
 const maxFiles = () => Number(config.limits?.files) || 8;
 const maxBytes = () => Number(config.limits?.fileBytes) || 10485760;
 async function addMaterial(fn) {
-  if (!config.authenticated || viewedStage() !== 1 || busy || uploading) return false;
+  if (!config.authenticated || page || viewedStage() !== 1 || busy || uploading) return false;
   uploading = true;
   status('読み込み中');
   $('#composer')?.classList.add('loading');
@@ -885,13 +1002,10 @@ document.addEventListener('click', (e) => {
     act(a.dataset.action);
     return;
   }
-  if (e.target === dialog) {
-    const r = dialog.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
-  }
 });
 document.addEventListener('input', (e) => {
   let f = e.target;
+  if (f.matches?.('textarea')) grow(f);
   if (f.id === 'chat') inputCache = f.value;
   if (f.id === 'brief') {
     p.brief = f.value;
@@ -996,19 +1110,21 @@ function rerenderLeft(kind, num) {
   let e = $('.scroll', $('#left')),
     top = e?.scrollTop || 0;
   $('#left').outerHTML = leftStage();
+  growAll($('#left'));
   $('.scroll', $('#left')).scrollTop = top;
   $('[data-' + kind + '="' + num + '"]')?.focus({ preventScroll: true });
 }
 document.addEventListener('keydown', (e) => {
   if (e.isComposing || !config.authenticated) return;
   let t = e.target;
+  if (e.key === 'Escape' && dialog.open && !busy) return close();
   if (e.key === 'Enter' && t.id === 'task') act('addTask');
   if (e.key === 'Enter' && t.id === 'rename') act('renameDone');
   if (e.key === 'Enter' && t.id === 'driveUrl') {
     e.preventDefault();
     act('driveAdd');
   }
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !dialog.open) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !dialog.open && !page && !$('#main').hidden) {
     e.preventDefault();
     if (viewedStage() === 1) act('begin');
     else if ($('#chat')) act('send');
@@ -1027,7 +1143,7 @@ document.addEventListener('drop', (e) => {
   if (!dialog.open && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files);
 });
 window.addEventListener('beforeunload', (e) => {
-  if (dirty) {
+  if (dirty || talk.live) {
     e.preventDefault();
     e.returnValue = '';
   }
@@ -1041,9 +1157,21 @@ async function boot() {
   // Never run inside someone else's frame (the bridge answers only to this page's own origin anyway).
   if (window.top !== window.self) return lockedScreen('framed');
   lockedScreen('wait');
-  let r;
+  // ?p=<id> opens that project; &stage=<n> shows that stage, &c=<id> a conversation in stage 02, &step=4 the build step.
+  const q = new URLSearchParams(location.search);
+  const asked = PROJECT_ID.test(q.get('p') || '') ? q.get('p') : '';
+  let r,
+    id = asked,
+    fetched = null;
   try {
-    await Bridge.connect();
+    const me = await Bridge.connect();
+    // The project to open is read together with the start-up data: the screen appears once, complete.
+    storePrefix = userPrefix(String(me?.email || ''));
+    if (!id && PROJECT_ID.test(getLocal('last'))) id = getLocal('last');
+    if (id) {
+      fetched = fetchProject(id);
+      fetched.catch(() => {});
+    }
     r = await call('init');
   } catch (e) {
     return lockedScreen(
@@ -1066,25 +1194,22 @@ async function boot() {
   remember(r.projects || []);
   p = newProject();
   savedShape = '';
-  render();
-  // ?p=<id> opens that project; &step=4 comes from the hearing page's "試作品をつくる", &stage=<n> from its stages.
-  const q = new URLSearchParams(location.search);
-  const asked = PROJECT_ID.test(q.get('p') || '') ? q.get('p') : '';
+  if (!id) render();
   if (location.search) history.replaceState({}, '', location.pathname);
-  const last = getLocal('last');
-  const id = asked || (PROJECT_ID.test(last) && projectList.some((x) => x.id === last) ? last : '');
   const pick = Number(q.get('stage'));
+  if (asked && /^[a-z0-9_-]{8,40}$/i.test(q.get('c') || '')) talkConv = q.get('c');
   const receipt = /^[A-F0-9]{8}$/.test(q.get('team') || '') ? q.get('team') : ''; // from the mail to the admins
   if (id)
     try {
-      await openProject(id, !!asked && q.get('step') === '4');
+      await openProject(id, !!asked && q.get('step') === '4', fetched);
       if (asked && pick >= 1 && pick <= 7 && pick !== displayedStage()) {
         stageView = pick;
         render();
       }
     } catch (e) {
+      if (!p.id) render();
       if (e.code === 'NOTFOUND') putLocal('last', '');
-      else notify(e.message, true);
+      if (e.code !== 'NOTFOUND' || asked) notify(e.message, true);
     }
   if (receipt && config.admin) await openInbox(receipt);
 }

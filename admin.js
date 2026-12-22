@@ -41,7 +41,7 @@ function keyRows() {
  <label class="field">${esc(label)}のキー<input id="key-${esc(id)}" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" maxlength="8192"></label>
  <div class="linkActions">${s.set ? linkButton('removeKey:' + id, '削除', '', 'ghost') : ''}<span></span>${linkButton('saveKey:' + id, '確認して保存', 'check', 'primary')}</div></div>`;
     })
-    .join('<hr>');
+    .join('');
 }
 function adminPanel() {
   return `<div id="adminForm"><p class="help">読み込み中</p></div>${linkFooter}`;
@@ -70,7 +70,7 @@ function adminForm() {
     const off = fixed.has(id) ? 'disabled' : '';
     const v = s[id];
     return kind === 'list' || Array.isArray(v)
-      ? `<label class="field">${esc(label)}<textarea data-setting="${esc(id)}" data-list="1" rows="3" spellcheck="false" ${off}>${esc((Array.isArray(v) ? v : v ? [v] : []).join('\n'))}</textarea></label>`
+      ? `<label class="field">${esc(label)}<textarea data-setting="${esc(id)}" data-list="1" rows="1" spellcheck="false" ${off}>${esc((Array.isArray(v) ? v : v ? [v] : []).join('\n'))}</textarea></label>`
       : `<label class="field">${esc(label)}<input data-setting="${esc(id)}" value="${esc(v ?? '')}" maxlength="300" spellcheck="false" ${off}></label>`;
   };
   const fixedAdmins = s.fixed_admins || s.fixedAdmins || [];
@@ -97,7 +97,10 @@ async function loadAdminPanel(tab) {
     adminState.settings = r.settings || {};
     adminState.fixed = Array.isArray(r.fixed) ? r.fixed : [];
     adminState.check = r.check || null;
-    if ($('#adminForm')) $('#adminForm').innerHTML = adminForm();
+    if ($('#adminForm')) {
+      $('#adminForm').innerHTML = adminForm();
+      growAll(dialog);
+    }
   }
 }
 async function adminLink(cmd, arg) {
@@ -113,7 +116,14 @@ async function adminLink(cmd, arg) {
     return;
   }
   if (cmd === 'removeKey') {
-    if (!confirm(keyNames[arg] + 'のキーを削除しますか？')) return;
+    pop(
+      keyNames[arg] + 'のキーを削除しますか？',
+      `<p>登録し直すまで、AIを使えなくなります。</p><div class="rightend">${linkButton('tab:keys', 'キャンセル')}${linkButton('dropKey:' + arg, '削除', '', 'primary')}</div>${linkFooter}`,
+      'settings',
+    );
+    return;
+  }
+  if (cmd === 'dropKey') {
     const r = await call('admin.keys.delete', { name: arg });
     keysFrom(r.keys);
     settings('keys', '削除しました。');

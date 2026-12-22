@@ -1,7 +1,9 @@
 /* ダレデモマスター 共通の見た目（スタジオ index.html とヒアリング hearing/index.html）
-   色はデジタル庁のカラーパレット「Light Blue」だけを使う。影・グロー・半透明・グラデーションは使わない。
-   面の使い分け: 背景＝薄い青（--blue-50）／ ヘッダーと、読む・書く場所＝白。
-   飾りは4つだけ: 次へ進む重要なボタン（.btn.primary.go）の下の厚み、黄色い枠の吹き出し（.say）、＼…／の強調（.callout）、色付きのアイコン（.fi）。 */
+   色はデジタル庁のカラーパレット「Light Blue」だけを使う。影・グロー・グラデーションは使わない。
+   面の使い分け: 背景＝薄い青（--blue-50）／ ヘッダーと、読む・書く場所＝白。水色の上の白い箱には枠線を付けない。
+   角丸は 4px（--r）でそろえる。操作する部品の高さは 44px（--h）でそろえる。
+   飾りは細い線だけ: 黄色の線の吹き出し（.say）、＼…／の強調（.callout）、色付きの線のアイコン（.fi）。
+   次へ進む重要なボタン（.btn.primary.go）だけ、下側に厚みを付ける。 */
 @font-face {
   font-family: Manrope;
   src: url('manrope.woff2') format('woff2');
@@ -45,7 +47,7 @@
   --primary: var(--highlight);
   --primary-hover: var(--blue-1200);
   --focus: var(--blue-600);
-  --groove: var(--control); /* 工程・切り替えの溝、タブの帯 */
+  --groove: var(--control); /* 工程・タブ・見出しの帯 */
   --dash: var(--gray-400); /* 点線の枠 */
   /* 余白の段階 */
   --s1: 4px;
@@ -56,9 +58,8 @@
   --s6: 32px;
   --s7: 48px;
   --s8: 64px;
-  --r: 10px;
-  --r-lg: 20px;
-  --pill: 999px;
+  --r: 4px;
+  --h: 44px;
   --t: 160ms ease;
   --top-h: 60px;
   --nav-h: 64px;
@@ -178,8 +179,8 @@ select,
 textarea {
   width: 100%;
   min-width: 0;
-  min-height: 48px;
-  padding: var(--s3) var(--s4);
+  min-height: var(--h);
+  padding: 7px var(--s4);
   border: 1px solid var(--field-line);
   border-radius: var(--r);
   background: var(--white);
@@ -206,8 +207,17 @@ textarea:disabled {
   cursor: not-allowed;
 }
 textarea {
-  resize: vertical;
+  resize: none;
   display: block;
+  field-sizing: content; /* 1行から始めて、入力に合わせて広がる（未対応のブラウザは ui.js の grow） */
+  max-height: 40vh;
+}
+/* 入力前の例が2行に折り返して、最初から高くならないようにする */
+textarea:placeholder-shown:not(.tall) {
+  height: var(--h);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 input[type='checkbox'],
 input[type='radio'] {
@@ -221,7 +231,7 @@ input[type='radio'] {
 
 /* ---------- ボタン ----------
    btn: 文字だけ（ホバーで下線）／ outline: 白地に枠 ／ primary: 濃い青に白抜き。
-   primary go: 次の工程へ進む重要なボタンだけ。丸く、下側に濃い色の厚みを付け、押すと沈む（影ではなく下の枠線で描く） */
+   primary go: 次の工程へ進む重要なボタンだけ。下側に濃い色の厚みを付け、押すと沈む（影ではなく下の枠線で描く） */
 button {
   background: none;
   border: 0;
@@ -233,7 +243,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: var(--s2);
-  min-height: 44px;
+  min-height: var(--h);
   padding: 0 var(--s3);
   border: 1px solid transparent;
   border-radius: var(--r);
@@ -278,8 +288,7 @@ button {
 .btn.primary.go {
   min-height: 52px;
   border: 0;
-  border-bottom: 4px solid var(--blue-1200);
-  border-radius: var(--pill);
+  border-bottom: 3px solid var(--blue-1200);
   font-weight: 700;
 }
 .btn.primary.go:hover {
@@ -323,7 +332,7 @@ button {
   border-color: var(--gray-600);
 }
 .iconbtn {
-  width: 44px;
+  width: var(--h);
   padding: 0;
 }
 .iconbtn:hover {
@@ -332,39 +341,55 @@ button {
 /* ---------- 飾り ---------- */
 /* 白いカード: 読む・書く場所 */
 .card {
-  padding: var(--s5);
-  border: 1px solid var(--blue-200);
-  border-radius: var(--r-lg);
+  --pad: var(--s5);
+  padding: var(--pad);
+  border-radius: var(--r);
   background: var(--white);
 }
-/* 吹き出し: 案内の一言。しっぽは下（左寄り） */
+/* 見出しの帯: カードの上端に付ける */
+.band {
+  padding: 10px var(--s4);
+  background: var(--groove);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.card > .band:first-child {
+  margin: calc(var(--pad) * -1) calc(var(--pad) * -1) var(--s4);
+  padding-inline: var(--pad);
+  border-radius: var(--r) var(--r) 0 0;
+}
+/* 線の吹き出し: 文字の下の細い線が途中で切れて、しっぽになる */
 .say {
+  --tail: 26px;
   position: relative;
   width: fit-content;
   max-width: 100%;
-  padding: var(--s3) var(--s5);
-  border: 3px solid var(--yellow-400);
-  border-radius: var(--r-lg);
-  background: var(--white);
+  padding: 0 var(--s1) 20px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='15'%3E%3Cpath d='M17.3 1 4 14' fill='none' stroke='%23ffc700' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat var(--tail) 100% / 18px 15px;
   font-size: 16px;
-  font-weight: 600;
-  line-height: 1.7;
+  font-weight: 700;
+  line-height: 1.6;
 }
+.say::before,
 .say::after {
   content: '';
   position: absolute;
-  left: 36px;
-  bottom: -11px;
-  width: 17px;
-  height: 17px;
-  border: solid var(--yellow-400);
-  border-width: 0 3px 3px 0;
-  border-bottom-right-radius: 4px;
-  background: var(--white);
-  transform: rotate(45deg);
+  bottom: 13px;
+  height: 2px;
+  background: var(--yellow-400);
 }
-.say.center::after {
-  left: calc(50% - 9px);
+.say::before {
+  left: 0;
+  width: var(--tail);
+}
+.say::after {
+  left: calc(var(--tail) + 17px);
+  right: 0;
+}
+.say.center {
+  --tail: calc(50% - 9px);
+  background-position: 50% 100%;
 }
 /* 強調: ＼ … ／ */
 .callout {
@@ -372,8 +397,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: var(--s4);
-  color: var(--primary);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.5;
   text-align: center;
@@ -382,38 +406,38 @@ button {
 .callout::after {
   content: '';
   flex: none;
-  height: 24px;
-  border-left: 3px dotted currentColor;
-  transform: rotate(-36deg);
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--yellow-400);
+  transform: rotate(-32deg);
 }
 .callout::after {
-  transform: rotate(36deg);
+  transform: rotate(32deg);
 }
-/* 色付きのアイコン。色は工程のまとまり（話す＝青、つくって試す＝黄、頼む＝緑） */
+/* 色付きの線のアイコン。色は工程のまとまり（話す＝青、つくって試す＝黄、頼む＝緑） */
 .fi {
   display: grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--primary);
-  color: var(--white);
+  width: 32px;
+  height: 32px;
+  color: var(--primary);
 }
 .fi.make {
-  background: var(--yellow-800);
+  color: var(--yellow-800);
 }
 .fi.ask {
-  background: var(--success);
+  color: var(--success);
 }
-/* 切り替え: 薄いグレーの溝の中で、選んでいるものだけが白く浮く */
+/* 切り替え: 細い線で仕切ったボタン。選んでいるものだけを濃い青で塗る */
 .switch {
   display: flex;
-  gap: var(--s1);
-  padding: var(--s1);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--groove);
+  min-height: var(--h);
+  overflow: hidden;
+  border: 1px solid var(--field-line);
+  border-radius: var(--r);
+  background: var(--white);
 }
 .switch button {
   flex: 1;
@@ -422,14 +446,15 @@ button {
   justify-content: center;
   gap: var(--s2);
   min-width: 0;
-  min-height: 44px;
   padding: 0 var(--s3);
-  border-radius: var(--r);
-  color: var(--blue-1200);
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
   transition: color var(--t), background-color var(--t);
+}
+.switch button + button {
+  border-left: 1px solid var(--line);
 }
 .switch button:hover {
   background: var(--blue-50);
@@ -437,9 +462,26 @@ button {
 }
 .switch button.on,
 .switch button.chosen {
-  background: var(--white);
-  color: var(--primary);
+  background: var(--primary);
+  color: var(--white);
   font-weight: 700;
+}
+.switch button:focus-visible {
+  outline-offset: -4px;
+}
+/* 入力欄やボタンを1行に並べる場所。高さはすべて --h */
+.toolrow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s2);
+  min-width: 0;
+}
+.toolrow > input,
+.toolrow > select {
+  flex: 1;
+}
+.toolrow > .btn {
+  flex: none;
 }
 /* 見出しのタブ: 薄いグレーの帯に載せ、開いているタブだけが白く、上に太い線 */
 .sheettabs {
@@ -456,10 +498,10 @@ button {
   justify-content: center;
   gap: var(--s2);
   flex: 0 1 auto;
-  min-height: 56px;
-  padding: 0 var(--s5);
+  min-height: 48px;
+  padding: 0 var(--s5) 3px;
   border: 0;
-  border-top: 4px solid transparent;
+  border-top: 3px solid transparent;
   border-radius: 0;
   color: var(--blue-1200);
   font-size: 15px;
@@ -469,7 +511,7 @@ button {
   transition: color var(--t), background-color var(--t);
 }
 .sheettabs button + button {
-  border-left: 1px solid var(--blue-50);
+  border-left: 1px solid var(--line);
 }
 .sheettabs button:hover {
   background: var(--blue-50);
@@ -486,13 +528,30 @@ button {
 .sheettabs button:focus-visible {
   outline-offset: -4px;
 }
-/* 画面全体に重ねる場所（ダイアログの後ろ・作業中） */
+/* 小窓の後ろの暗い幕。ヘッダーの下だけを覆う */
 .overlay,
-#pending {
-  background: var(--blue-50);
+#veil {
+  background: rgb(0 0 0 / 55%);
 }
-dialog::backdrop {
-  background: var(--blue-200);
+/* AIの文章（core.js の proseHTML）: 1文ずつ改行し、番号や「・」で始まる行は一覧にする */
+.points {
+  display: grid;
+  gap: 10px;
+}
+.points li {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr);
+}
+.points b {
+  display: block;
+}
+.points .n {
+  color: var(--primary);
+  font-weight: 700;
+}
+p + .points,
+.points + p {
+  margin-top: 10px;
 }
 
 /* ---------- ヘッダー（2段: ブランド・案件名・メニュー ／ 7つの工程） ---------- */
@@ -501,7 +560,7 @@ dialog::backdrop {
   top: 0;
   z-index: 20;
   flex: none;
-  border-bottom: 1px solid var(--blue-200);
+  border-bottom: 1px solid var(--line);
   background: var(--white);
 }
 .barrow {
@@ -579,17 +638,16 @@ button.pj:hover {
   font-size: 13px;
   color: var(--label);
 }
-/* 工程: 薄いグレーの溝に並ぶ白いボタン。開いている工程だけが濃い青。終えた工程はチェック、進行中の工程は青い枠 */
+/* 工程: 細い線で仕切った平らなタブ。開いている工程だけを濃い青で塗り、下に小さな三角。
+   終えた工程はチェック、進行中の工程は下線 */
 .stepnav {
   height: var(--nav-h);
   padding: 0 var(--s5) var(--s3);
 }
 .stepnav ol {
   display: flex;
-  gap: var(--s1);
   height: 100%;
-  padding: var(--s1);
-  border-radius: 14px;
+  border-radius: var(--r);
   background: var(--groove);
 }
 .stepnav li {
@@ -597,7 +655,15 @@ button.pj:hover {
   flex: 1 1 auto;
   min-width: 0;
 }
+.stepnav li + li {
+  border-left: 1px solid var(--line);
+}
+.stepnav li:has(.on),
+.stepnav li:has(.on) + li {
+  border-left-color: transparent;
+}
 .stage {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -605,15 +671,13 @@ button.pj:hover {
   gap: var(--s2);
   min-width: 0;
   padding: 0 var(--s2);
-  border: 2px solid var(--white);
   border-radius: var(--r);
-  background: var(--white);
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   text-decoration: none;
-  transition: color var(--t), background-color var(--t), border-color var(--t);
+  transition: color var(--t), background-color var(--t);
 }
 .stage .no {
   font-family: Manrope, sans-serif;
@@ -633,19 +697,34 @@ button.pj:hover {
   color: var(--primary);
 }
 .stage.now {
-  border-color: var(--primary);
   color: var(--primary);
 }
+.stage.now::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--primary);
+}
 .stage:hover {
-  border-color: var(--blue-50);
   background: var(--blue-50);
   color: var(--primary);
 }
 .stage.on {
-  border-color: var(--primary);
   background: var(--primary);
   color: var(--white);
   font-weight: 700;
+}
+.stage.on::after {
+  content: '';
+  position: absolute;
+  inset: auto auto -7px calc(50% - 8px);
+  width: 0;
+  height: 0;
+  border: solid transparent;
+  border-width: 8px 8px 0;
+  border-top-color: var(--primary);
+  background: none;
 }
 .stage.on .ck {
   color: var(--white);
@@ -735,12 +814,11 @@ button.pj:hover {
     display: inline;
   }
   .card {
-    padding: var(--s4);
+    --pad: var(--s4);
   }
   .sheettabs button {
     flex: 1 1 0;
-    min-height: 52px;
-    padding: 0 var(--s2);
+    padding: 0 var(--s2) 3px;
   }
 }
 /* 狭いスマホ: ヘッダーのメニューはアイコンだけ（名前は aria-label）にして1行に収める */
@@ -763,12 +841,11 @@ button.pj:hover {
     padding: 0 var(--s3) var(--s3);
   }
   .say {
-    padding: var(--s3) var(--s4);
     font-size: 15px;
   }
   .callout {
     gap: var(--s3);
-    font-size: 16px;
+    font-size: 15px;
   }
 }
 @media (max-width: 350px) {

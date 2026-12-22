@@ -3,7 +3,8 @@ function stepMode() {
 }
 function displayedStage() {
   // Hearing finished, nothing built yet: the next stage is 04.
-  if (!stepMode()) return buildable() ? Math.max(p.step, 4) : p.step;
+  // While the hearing page writes the documents: 03.
+  if (!stepMode()) return buildable() ? Math.max(p.step, 4) : p.step === 2 && talk.making && talk.id === p.id ? 3 : p.step;
   if (ticket.status === 'sent') return 7;
   return p.done.length && p.done.every(Boolean) ? 6 : 5;
 }
@@ -64,7 +65,6 @@ async function studioActions(a, i) {
       }
       const go = $('[data-action^="question:"]', dialog);
       go.disabled = true;
-      go.textContent = '回答中…';
       $('#askText').readOnly = true;
       const snapshot = p;
       try {
@@ -79,7 +79,6 @@ async function studioActions(a, i) {
       } catch (e) {
         warning.textContent = e.message;
         go.disabled = false;
-        go.textContent = '再試行';
         $('#askText').readOnly = false;
       }
       return;
@@ -204,6 +203,7 @@ document.addEventListener('change', async (e) => {
       if (!$('#chat')) throw Error('修正の画面で読み込んでください。');
       inputCache = content;
       $('#chat').value = inputCache;
+      grow($('#chat'));
       $('#chat').focus();
       notify('読み込みました。');
     } catch (e) {
@@ -242,6 +242,7 @@ document.addEventListener(
   },
   true,
 );
+// Back from another site with a kept page: its server connection is gone, so start again.
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) location.reload();
 });

@@ -8,6 +8,50 @@ const esc = (s) =>
   );
 const ic = (name, px = 18) =>
   `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+// Text written by the AI: one sentence per line. Points that start with ①, 1. or ・ become a list, with
+// the words before "：" in bold. Everything is escaped here.
+function proseHTML(text) {
+  const POINT = /^([①-⑳]|\d{1,2}[.．)）](?!\d)|[・•]|[-*](?=\s))\s*/;
+  const sentences = (line) => {
+    const out = [''];
+    let depth = 0;
+    const chars = Array.from(line);
+    chars.forEach((c, i) => {
+      out[out.length - 1] += c;
+      if ('「『（('.includes(c)) depth++;
+      else if ('」』）)'.includes(c)) depth = Math.max(0, depth - 1);
+      else if ('。！？'.includes(c) && !depth && i < chars.length - 1 && !'。！？'.includes(chars[i + 1])) out.push('');
+    });
+    return out.map((x) => x.trim()).filter(Boolean);
+  };
+  const para = (line) =>
+    sentences(line)
+      .map((x) => '<p>' + esc(x) + '</p>')
+      .join('');
+  let html = '',
+    open = false;
+  for (const raw of String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/([。！？])\s*(?=[①-⑳])/g, '$1\n')
+    .split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(POINT);
+    if (!!m !== open) {
+      html += open ? '</ul>' : '<ul class="points">';
+      open = !open;
+    }
+    if (!m) {
+      html += para(line);
+      continue;
+    }
+    const rest = line.slice(m[0].length);
+    const name = rest.match(/^([^：:。、]{1,24})[：:](?!\/\/)\s*(.+)$/);
+    html += `<li><span class="n">${esc(/[-*•]/.test(m[1]) ? '・' : m[1])}</span><div>${name ? '<b>' + esc(name[1]) + '</b>' + para(name[2]) : para(rest)}</div></li>`;
+  }
+  return html + (open ? '</ul>' : '');
+}
 const two = (n) => String(n).padStart(2, '0'),
   cut = (s, len) => (s.length > len ? s.slice(0, len - 1) + '…' : s);
 const CHAPTERS = [
@@ -84,6 +128,8 @@ let p = newProject(),
   savedShape = '',
   // The stage whose screen is shown when the user picks one in the header (0: the project's own stage).
   stageView = 0,
+  // A screen outside the seven stages: 'desk' (管理画面). Empty: the stages.
+  page = '',
   // Page images of the hearing's Google slides (slides.thumbs), for the スライド tab. key: project + slides URL.
   deck = { key: '', state: '', thumbs: [] };
 // The browser keeps only small screen state (last project id, running job id), per account.
@@ -193,10 +239,14 @@ function adopt(server) {
   }
 }
 // The server changed only its own fields (hearing, request, folder): take its revision and save again.
-// Anything else means another tab changed the project.
+// A hearing that finished meanwhile also wrote the spec. Anything else means another tab changed the project.
 async function reconcile(current) {
   const server = await readProject(current.id);
-  if (shape(server) !== savedShape) throw Error('別の画面で更新されました。履歴から開き直してください。');
+  const heard = (server.hearing?.updatedAt || 0) !== (current.hearing?.updatedAt || 0);
+  const bare = (x) => shape({ ...x, spec: null });
+  if (heard ? bare(server) !== bare(JSON.parse(savedShape || '{}')) : shape(server) !== savedShape)
+    throw Error('別の画面で更新されました。履歴から開き直してください。');
+  if (heard) current.spec = server.spec ?? null;
   if (p === current) adopt(server);
   else current.rev = server.rev;
 }
@@ -365,6 +415,7 @@ function assignTasks(list) {
 function advance(n, tab = 'flow') {
   p.step = n;
   stageView = 0;
+  page = '';
   view = tab;
   phoneView = 'chat';
   buildIndex = -1;

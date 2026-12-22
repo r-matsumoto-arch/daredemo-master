@@ -1,5 +1,5 @@
 /* スタジオ（index.html）の画面。色・文字・ボタン・ヘッダー・飾りは base.css。
-   影・グロー・グラデーション・半透明は使わない。 */
+   影・グロー・グラデーションは使わない。半透明は小窓の後ろの暗い幕だけ。 */
 @font-face {
   font-family: GreatVibes;
   src: url('script.woff2') format('woff2');
@@ -149,35 +149,50 @@ progress::-moz-progress-bar {
 .barnav .btn.outline,
 .barnav .btn.primary {
   padding: 0 var(--s4);
-  min-height: 40px;
 }
 
-/* ---------- 開発の流れ（7工程を色付きのアイコンと点線でつなぐ） ---------- */
-.flow {
-  display: grid;
+.barnav .btn[aria-current] {
+  color: var(--primary);
 }
+
+/* ---------- ヒアリング（talk.js の枠）。隠している間も大きさを変えず、会話とスクロール位置を保つ ---------- */
+#talk {
+  position: fixed;
+  inset: var(--head) 0 0;
+}
+#talk.away {
+  visibility: hidden;
+}
+#talk iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ---------- 開発の流れ（7工程。細い線で区切った行） ---------- */
 .flow li {
-  position: relative;
+  border-bottom: 1px solid var(--line);
 }
-.flow li:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: 21px;
-  top: 58px;
-  bottom: -6px;
-  border-left: 3px dotted var(--dash);
+.flow li:last-child {
+  border-bottom: 0;
 }
 .flowstep {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--s4);
   width: 100%;
-  padding: var(--s2) 0 var(--s4);
+  min-height: 68px;
+  padding: var(--s2) 0;
   text-align: left;
   color: var(--text);
 }
-.flow li:last-child .flowstep {
-  padding-bottom: 0;
+.flowstep > svg {
+  color: var(--primary);
+  transition: transform var(--t);
+}
+button.flowstep:hover > svg {
+  transform: translateX(3px);
 }
 .flowstep .tx {
   display: grid;
@@ -189,7 +204,7 @@ progress::-moz-progress-bar {
   line-height: 1.6;
 }
 .flowstep b {
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.5;
   text-underline-offset: 0.25em;
   transition: color var(--t);
@@ -203,26 +218,14 @@ button.flowstep:hover b {
   color: var(--primary);
   text-decoration: underline;
 }
-/* 「いまここ」の吹き出し。しっぽは左 */
+/* 「いまここ」 */
 .here {
-  position: relative;
   flex: none;
-  align-self: center;
-  margin-right: var(--s1);
-  padding: 2px var(--s3);
-  border-radius: var(--pill);
+  padding: 1px var(--s2);
+  border-radius: 2px;
   background: var(--yellow-400);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-}
-.here::before {
-  content: '';
-  position: absolute;
-  left: -9px;
-  top: calc(50% - 6px);
-  border: solid transparent;
-  border-width: 6px 12px 6px 0;
-  border-right-color: var(--yellow-400);
 }
 
 /* ---------- ログイン ---------- */
@@ -267,7 +270,7 @@ button.flowstep:hover b {
   min-width: min(340px, 100%);
 }
 .loginForm .btn.primary {
-  min-height: 60px;
+  min-height: 56px;
   font-size: 18px;
   padding: 0 var(--s7);
 }
@@ -276,9 +279,6 @@ button.flowstep:hover b {
   gap: var(--s3);
   font-size: 15px;
   font-weight: 600;
-}
-.welcome .visual {
-  padding: var(--s5) var(--s6);
 }
 
 /* ---------- 01 資料の登録（最初の画面） ---------- */
@@ -300,11 +300,11 @@ button.flowstep:hover b {
 .hero {
   display: flex;
   align-items: center;
-  gap: var(--s4) var(--s5);
+  gap: var(--s3) var(--s6);
   flex-wrap: wrap;
 }
 .home .start {
-  padding: var(--s6);
+  --pad: var(--s6);
 }
 .hero h1 {
   font-size: 36px;
@@ -313,8 +313,9 @@ button.flowstep:hover b {
   cursor: text;
 }
 #brief {
+  min-height: 52px;
+  padding: 10px var(--s4);
   font-size: 18px;
-  min-height: 96px;
 }
 .materials {
   margin-top: var(--s5);
@@ -325,7 +326,7 @@ button.flowstep:hover b {
 }
 .dropbox {
   padding: var(--s4);
-  border: 2px dashed var(--dash);
+  border: 1px dashed var(--dash);
   border-radius: var(--r);
   background: var(--white);
   transition: border-color var(--t);
@@ -372,9 +373,7 @@ button.flowstep:hover b {
 /* ファイルを選ぶ・URL・追加は同じ高さ */
 .fileMethods .btn,
 .fileMethods input#driveUrl {
-  height: 48px;
-  min-height: 48px;
-  padding-block: 0;
+  height: var(--h);
 }
 .driveRow {
   display: flex;
@@ -420,7 +419,7 @@ button.flowstep:hover b {
 }
 .introGo .btn.primary {
   width: min(420px, 100%);
-  min-height: 60px;
+  min-height: 56px;
   font-size: 18px;
 }
 .stagetitle {
@@ -428,13 +427,6 @@ button.flowstep:hover b {
   align-items: center;
   gap: var(--s3);
   font-size: 26px;
-}
-.map h2 {
-  font-size: 20px;
-  margin-bottom: var(--s3);
-}
-.home .map {
-  padding: var(--s5) var(--s6) var(--s6);
 }
 
 /* ---------- 04〜07 作業画面（左: 操作、右: 試作品・文書・スライド） ---------- */
@@ -485,8 +477,9 @@ button.flowstep:hover b {
   font-size: 17px;
   margin: var(--s5) 0 var(--s2);
 }
-.section p {
-  margin: var(--s2) 0;
+.section p,
+.guide p {
+  margin: var(--s1) 0;
 }
 .section .row {
   margin: var(--s3) 0;
@@ -538,31 +531,30 @@ button.flowstep:hover b {
   width: 22px;
   height: 22px;
 }
+/* 吹き出し: 水色の上の白い箱（枠線なし）。自分の発言は濃い青 */
 .bubble {
   position: relative;
   width: fit-content;
   max-width: 92%;
   padding: var(--s3) var(--s4);
-  border: 1px solid var(--blue-200);
-  border-radius: var(--s4);
-  background: var(--white);
+  border-radius: var(--r);
+  background: var(--tone, var(--white));
   font-size: 16px;
   line-height: 1.8;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* 吹き出しのしっぽ: AI は上の名前へ、自分は右下へ */
+.modalbody .bubble {
+  --tone: var(--blue-50);
+}
+/* しっぽ: AI は上の名前へ、自分は右下へ */
 .bubble::before {
   content: '';
   position: absolute;
-  left: 22px;
-  top: -7px;
-  width: 12px;
-  height: 12px;
-  border: solid var(--blue-200);
-  border-width: 1px 0 0 1px;
-  background: var(--white);
-  transform: rotate(45deg);
+  left: 20px;
+  top: -6px;
+  border: solid transparent;
+  border-width: 0 6px 6px;
+  border-bottom-color: var(--tone, var(--white));
 }
 .user {
   display: flex;
@@ -570,18 +562,18 @@ button.flowstep:hover b {
 }
 .user .bubble {
   max-width: 88%;
-  border-color: var(--primary);
   background: var(--primary);
   color: var(--white);
   font-size: 15px;
+  white-space: pre-wrap;
 }
 .user .bubble::before {
   left: auto;
-  right: 22px;
+  right: 20px;
   top: auto;
-  bottom: -5px;
-  border: 0;
-  background: var(--primary);
+  bottom: -6px;
+  border-width: 6px 6px 0;
+  border-color: var(--primary) transparent transparent;
 }
 .modelRow {
   display: flex;
@@ -594,12 +586,9 @@ button.flowstep:hover b {
 }
 .editor textarea {
   flex: 1;
-  min-height: 56px;
-  max-height: 30vh;
+  width: 0; /* 例の文の長さで、送信ボタンを画面の外へ押し出さない */
 }
 .btn.iconbtn.primary {
-  width: 52px;
-  min-height: 52px;
   padding: 0;
 }
 .footrow .row {
@@ -639,8 +628,6 @@ button.flowstep:hover b {
 }
 .task select {
   width: auto;
-  min-height: 40px;
-  padding: var(--s1) var(--s3);
 }
 .exports {
   display: grid;
@@ -650,7 +637,7 @@ button.flowstep:hover b {
 .btn.export {
   justify-content: flex-start;
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   padding: 0 var(--s4);
   border: 1px solid var(--field-line);
   background: var(--white);
@@ -703,19 +690,46 @@ button.flowstep:hover b {
   color: var(--primary);
 }
 .guideLead {
-  margin: var(--s4) 0;
+  margin: var(--s3) 0;
+  padding: 0 var(--s4);
+  border-radius: var(--r);
+  background: var(--white);
+}
+.guideLead summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--h);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.guideLead summary::-webkit-details-marker {
+  display: none;
+}
+.guideLead summary:hover {
+  color: var(--primary);
+}
+.guideLead summary > svg {
+  transition: transform var(--t);
+}
+.guideLead[open] {
+  padding-bottom: var(--s4);
+}
+.guideLead[open] summary > svg {
+  transform: rotate(90deg);
 }
 .attachmentList {
   display: grid;
   margin: var(--s3) 0;
-  border-top: 1px solid var(--blue-200);
+  border-top: 1px solid var(--line);
 }
 .attachmentList > div {
   display: flex;
   align-items: center;
   gap: var(--s2);
   min-height: 52px;
-  border-bottom: 1px solid var(--blue-200);
+  border-bottom: 1px solid var(--line);
 }
 .attachmentList b {
   flex: 1;
@@ -744,7 +758,6 @@ button.flowstep:hover b {
 }
 .guideStep {
   padding: 0 var(--s4);
-  border-radius: var(--s4);
 }
 .guideStep.next {
   border: 2px solid var(--primary);
@@ -753,7 +766,7 @@ button.flowstep:hover b {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  min-height: 60px;
+  min-height: 56px;
   padding: var(--s2) 0;
   list-style: none;
   cursor: pointer;
@@ -839,13 +852,13 @@ button.flowstep:hover b {
 }
 #handOff > .btn.primary {
   width: min(420px, 100%);
-  min-height: 60px;
+  min-height: 56px;
   font-size: 18px;
 }
 .guideFoot {
   flex: none;
   padding-top: var(--s3);
-  border-top: 1px solid var(--blue-200);
+  border-top: 1px solid var(--line);
 }
 .ticketInfo {
   display: grid;
@@ -853,7 +866,7 @@ button.flowstep:hover b {
   justify-items: start;
   width: 100%;
   padding: var(--s5);
-  border-radius: var(--r-lg);
+  border-radius: var(--r);
   background: var(--primary);
   color: var(--white);
   text-align: left;
@@ -879,8 +892,7 @@ button.flowstep:hover b {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--blue-200);
-  border-radius: var(--r-lg);
+  border-radius: var(--r);
   background: var(--white);
 }
 .apptop {
@@ -895,8 +907,6 @@ button.flowstep:hover b {
   width: auto;
   min-width: 0;
   max-width: 420px;
-  min-height: 44px;
-  padding: var(--s1) var(--s3);
   font-size: 15px;
 }
 .apptop .row {
@@ -931,7 +941,6 @@ button.flowstep:hover b {
   max-width: 760px;
   margin: 0 auto;
   padding: var(--s6);
-  border: 1px solid var(--blue-200);
   border-radius: var(--r);
   background: var(--white);
   overflow-wrap: anywhere;
@@ -968,7 +977,6 @@ button.flowstep:hover b {
 .slidebox {
   container-type: inline-size;
   flex: none;
-  border: 1px solid var(--blue-200);
   background: var(--white);
 }
 .slidebox.shot {
@@ -990,9 +998,9 @@ button.flowstep:hover b {
 .btn.dock {
   flex: none;
   width: 100%;
-  min-height: 56px;
+  min-height: 48px;
   border: 0;
-  border-top: 1px solid var(--blue-200);
+  border-top: 1px solid var(--line);
   border-radius: 0;
   background: var(--white);
   color: var(--primary);
@@ -1002,22 +1010,37 @@ button.flowstep:hover b {
 }
 
 /* ---------- ダイアログ・通知・処理中 ---------- */
+/* 小窓: ヘッダーの下に重ねる白い箱。ヘッダーは見えたままで、使える */
+#veil {
+  position: fixed;
+  inset: var(--head) 0 0;
+  z-index: 30;
+}
+#veil.top {
+  z-index: 100;
+}
 dialog {
+  position: fixed;
+  inset: var(--head) 0 0;
+  z-index: 40;
   width: min(600px, calc(100% - 32px));
   max-width: none;
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - var(--head) - 32px);
+  margin: auto;
   padding: 0;
   border: 0;
-  border-radius: var(--r-lg);
+  border-radius: var(--r);
   background: var(--white);
   color: var(--text);
+}
+dialog:focus {
+  outline: none;
 }
 dialog[open] {
   display: flex;
   flex-direction: column;
 }
-dialog.wide,
-dialog.deskMode {
+dialog.wide {
   width: min(1120px, calc(100% - 32px));
 }
 .modalhead {
@@ -1027,10 +1050,10 @@ dialog.deskMode {
   gap: var(--s3);
   flex: none;
   padding: var(--s2) var(--s3) var(--s2) var(--s5);
-  border-bottom: 1px solid var(--blue-200);
+  border-bottom: 1px solid var(--line);
 }
 .modalhead h2 {
-  font-size: 20px;
+  font-size: 18px;
 }
 .modalbody {
   overflow: auto;
@@ -1074,41 +1097,32 @@ dialog.deskMode {
 .toast span {
   flex: 1;
 }
+/* 作業中: 同じ幕の中央に小さな箱 */
 #pending {
   position: fixed;
-  inset: 0;
-  z-index: 100;
+  inset: var(--head) 0 0;
+  z-index: 101;
   display: grid;
   place-items: center;
+  pointer-events: none;
 }
 .pendingcard {
   display: grid;
   justify-items: center;
   gap: var(--s4);
+  min-width: min(320px, calc(100% - 32px));
   padding: var(--s6);
+  border-radius: var(--r);
+  background: var(--white);
   text-align: center;
 }
 .pendingcard .mark {
-  width: 72px;
-  height: 72px;
-  margin-top: var(--s2);
-  animation: bob 1.2s ease-in-out infinite;
-}
-@keyframes bob {
-  50% {
-    transform: translateY(-8px);
-  }
-}
-.pendingcard .progress {
-  background: var(--white);
-}
-.pendingcard b {
-  font-size: 18px;
+  width: 48px;
+  height: 48px;
 }
 
 /* 履歴 */
-.modalbody > .actions:first-child {
-  flex-wrap: nowrap;
+.modalbody > .toolrow:first-child {
   margin-bottom: var(--s3);
 }
 #recents {
@@ -1187,8 +1201,12 @@ pre.sourceCode {
   margin-top: var(--s2);
   color: var(--success);
 }
+textarea.tall {
+  min-height: 128px;
+}
 #letter {
-  min-height: 280px;
+  min-height: 240px;
+  max-height: 60vh;
 }
 
 /* 手順書・コード、相談、依頼 */
@@ -1236,9 +1254,6 @@ pre.sourceCode {
 #adviceLog:empty {
   display: none;
 }
-.advisor textarea {
-  margin-bottom: var(--s3);
-}
 .requestForm .rqLead {
   margin-top: 0;
 }
@@ -1250,9 +1265,9 @@ pre.sourceCode {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  min-height: 56px;
+  min-height: 52px;
   padding: var(--s2) var(--s4);
-  border: 1px solid var(--blue-400);
+  border: 1px solid var(--gray-400);
   border-radius: var(--r);
   line-height: 1.6;
   cursor: pointer;
@@ -1313,6 +1328,14 @@ pre.sourceCode {
   margin-bottom: var(--s5);
   border-bottom: 1px solid var(--line);
 }
+.keyRow:last-of-type {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.linkActions > .ghost {
+  margin-left: calc(var(--s3) * -1);
+}
 .linkActions {
   display: flex;
   align-items: center;
@@ -1333,105 +1356,267 @@ pre.sourceCode {
   color: var(--error);
 }
 
-/* AIチーム管理 */
-.deskTop {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s3);
+/* ---------- 管理画面 ---------- */
+#main.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: var(--s5);
+  align-items: start;
+  align-content: start;
+  max-width: 1320px;
+  padding: var(--s6) var(--s6) var(--s8);
 }
-.deskTop h2 {
-  font-size: 20px;
-}
-.count b {
-  font-family: Manrope, sans-serif;
+.desk h1 {
+  grid-column: 1 / -1;
   font-size: 28px;
 }
-.deskTools {
-  display: flex;
-  gap: var(--s2);
-  margin: var(--s4) 0;
-}
-.deskTools select {
-  width: auto;
-}
-.deskList {
+.tiles {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(260px, 36fr) minmax(0, 64fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s4);
 }
-.deskItems,
-#deskDetail {
-  min-width: 0;
-  border: 1px solid var(--blue-200);
-  border-radius: var(--r);
-  background: var(--white);
-}
-.deskItems {
-  max-height: 60vh;
-  overflow: auto;
-}
-.queueItem {
+.tile {
   display: grid;
   gap: var(--s1);
+  padding: var(--s4) var(--s5);
+  border-top: 3px solid transparent;
+  border-radius: var(--r);
+  background: var(--white);
+  text-align: left;
+  transition: color var(--t), border-color var(--t);
+}
+.tile > span {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 15px;
+  font-weight: 600;
+}
+.tile > span svg {
+  color: var(--primary);
+}
+.tile > b {
+  font-family: Manrope, 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif;
+  font-size: 36px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.tile > b small {
+  margin-left: var(--s1);
+  font-size: 14px;
+}
+.tile:hover {
+  color: var(--primary);
+}
+.tile[aria-pressed='true'] {
+  border-top-color: var(--primary);
+}
+.tile.late > b,
+.tile.late > span svg,
+.when.late,
+.late {
+  color: var(--error);
+}
+.deskSide {
+  display: grid;
+  gap: var(--s5);
+}
+.deskTools input {
+  min-width: 0;
+}
+.deskTools .switch button {
+  padding: 0 var(--s4);
+}
+.deskItems {
+  margin-top: var(--s4);
+}
+.queueHead,
+.queueItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 92px 76px 18px;
+  align-items: center;
+  gap: var(--s4);
   width: 100%;
-  padding: var(--s3) var(--s4);
   border-bottom: 1px solid var(--line);
   text-align: left;
-  overflow-wrap: anywhere;
-  transition: color var(--t), background-color var(--t);
 }
-.queueItem > span {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s3);
-  flex-wrap: wrap;
-}
-.queueItem small {
+.queueHead {
+  padding: 0 0 var(--s2);
   font-size: 13px;
+  color: var(--label);
+}
+.queueItem {
+  min-height: 68px;
+  padding: var(--s2) 0;
+  transition: color var(--t);
+}
+.queueItem .what {
+  display: grid;
+  min-width: 0;
+}
+.queueItem strong,
+.queueItem .what small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .queueItem strong {
   font-size: 16px;
   text-underline-offset: 0.25em;
 }
+.queueItem small {
+  font-size: 13px;
+  color: var(--label);
+}
+.queueItem .when {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.queueItem .when i {
+  display: none;
+}
+.queueItem > svg {
+  color: var(--primary);
+}
 .queueItem:hover strong {
   color: var(--primary);
   text-decoration: underline;
 }
-.queueItem.picked {
+.tag {
+  justify-self: start;
+  padding: 1px var(--s2);
+  border-radius: 2px;
+  background: var(--yellow-400);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tag.s1 {
   background: var(--primary);
   color: var(--white);
 }
-.queueItem.picked:hover strong {
-  color: var(--white);
+.tag.s2 {
+  background: var(--control);
+  color: var(--text);
 }
-#deskDetail {
-  padding: var(--s5);
+/* 週ごとの依頼（縦の棒）と、仕上げの希望（横の棒）。1つの系列なので色は1つ、数は棒の端に書く */
+.weeks {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--s1);
 }
-#deskDetail:empty {
-  display: none;
+.weeks li {
+  display: grid;
+  grid-template-rows: 20px 88px auto;
+  justify-items: center;
 }
-#deskDetail > small {
+.weeks b {
+  align-self: end;
+  font-size: 13px;
+  line-height: 20px;
+}
+.weeks .col {
+  align-self: end;
+  width: 20px;
+  height: var(--size, 0%);
+  border-radius: 4px 4px 0 0;
+  background: var(--primary);
+}
+.weeks small {
+  width: 100%;
+  border-top: 1px solid var(--gray-400);
+  padding-top: var(--s1);
+  font-size: 12px;
   color: var(--label);
+  text-align: center;
+  white-space: nowrap;
 }
-#deskDetail h2 {
+.wishes {
+  display: grid;
+  gap: var(--s2);
+}
+.wishes li {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 14px;
+}
+.wishes .bar {
+  height: 12px;
+  width: var(--size, 0%);
+  border-radius: 0 4px 4px 0;
+  background: var(--primary);
+}
+.wishes b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rows .rowlink {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 600;
+}
+.rows .rowlink:last-child {
+  border-bottom: 0;
+}
+.rows .rowlink:hover > span {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.rows .rowlink > span {
+  flex: 1;
+}
+.rows .rowlink > svg {
+  color: var(--primary);
+}
+.card:has(> .rows) {
+  padding-bottom: var(--s2);
+}
+/* 依頼の内容（小窓） */
+.modalbody .reqTitle {
   font-size: 20px;
-  margin: var(--s1) 0 var(--s2);
 }
-#deskDetail ul {
+.facts {
+  margin: 0 0 var(--s4);
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+}
+.facts dt,
+.facts dd {
+  margin: 0;
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.facts dt {
+  font-size: 14px;
+  font-weight: 700;
+}
+.facts ul {
   list-style: disc;
-  padding-left: var(--s5);
+  padding-left: 1.2em;
 }
 .noteText {
-  margin: var(--s3) 0;
   white-space: pre-wrap;
 }
 .setupRow {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  flex-wrap: wrap;
-  margin-top: var(--s4);
+  margin-top: var(--s5);
+}
+.setupRow label {
+  margin-right: var(--s2);
+  font-weight: 700;
 }
 .setupRow select {
   width: auto;
@@ -1597,10 +1782,8 @@ dialog.congrat .modalbody {
   #main.home {
     grid-template-columns: minmax(0, 1fr);
   }
-  .welcome .visual,
-  .home .start,
-  .home .map {
-    padding: var(--s4);
+  .home .start {
+    --pad: var(--s4);
   }
   #main.work {
     display: flex;
@@ -1631,8 +1814,9 @@ dialog.congrat .modalbody {
     flex: none;
     border-top: 1px solid var(--line);
   }
-  .deskList {
+  #main.desk {
     grid-template-columns: minmax(0, 1fr);
+    padding: var(--s5) var(--s4) var(--s7);
   }
   .docpreview {
     padding: var(--s4);
@@ -1646,7 +1830,7 @@ dialog.congrat .modalbody {
     display: none;
   }
   .barnav .btn {
-    width: 44px;
+    width: var(--h);
     padding: 0;
   }
   .hero h1 {
@@ -1690,7 +1874,51 @@ dialog.congrat .modalbody {
   .stepBody {
     padding-left: 0;
   }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+  }
+  .tile {
+    padding: var(--s3) var(--s4);
+  }
+  .tile > b {
+    font-size: 28px;
+  }
   .deskTools {
-    flex-wrap: wrap;
+    flex-direction: column;
+  }
+  .deskTools .switch button {
+    padding: 0 var(--s1);
+    font-size: 14px;
+  }
+  .queueHead {
+    display: none;
+  }
+  .queueItem {
+    grid-template-columns: auto auto minmax(0, 1fr) 18px;
+    gap: var(--s1) var(--s3);
+    padding: var(--s3) 0;
+  }
+  .queueItem .what {
+    grid-column: 1 / 4;
+  }
+  .queueItem > svg {
+    grid-area: 1 / 4;
+  }
+  .queueItem .when,
+  .queueItem .tag {
+    grid-row: 2;
+  }
+  .queueItem .when {
+    font-size: 13px;
+  }
+  .queueItem .when i {
+    display: inline;
+    margin-right: var(--s1);
+    font-style: normal;
+    color: var(--label);
+  }
+  .facts {
+    grid-template-columns: 92px minmax(0, 1fr);
   }
 }
