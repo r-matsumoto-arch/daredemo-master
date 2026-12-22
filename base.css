@@ -2,7 +2,7 @@
    色はデジタル庁のカラーパレット「Light Blue」だけを使う。影・グロー・グラデーションは使わない。
    面の使い分け: 背景＝薄い青（--blue-50）／ ヘッダーと、読む・書く場所＝白。水色の上の白い箱には枠線を付けない。
    角丸は 4px（--r）でそろえる。操作する部品の高さは 44px（--h）でそろえる。
-   飾りは細い線だけ: 黄色の線の吹き出し（.say）、＼…／の強調（.callout）、色付きの線のアイコン（.fi）。
+   飾りは細い線だけ: 黄色の線の吹き出し（.say）、青い点線の＼…／の強調（.callout）、色付きの線のアイコン（.fi）。
    次へ進む重要なボタン（.btn.primary.go）だけ、下側に厚みを付ける。 */
 @font-face {
   font-family: Manrope;
@@ -397,7 +397,8 @@ button {
   align-items: center;
   justify-content: center;
   gap: var(--s4);
-  font-size: 16px;
+  color: var(--primary);
+  font-size: 17px;
   font-weight: 700;
   line-height: 1.5;
   text-align: center;
@@ -406,14 +407,12 @@ button {
 .callout::after {
   content: '';
   flex: none;
-  width: 2px;
-  height: 20px;
-  border-radius: 1px;
-  background: var(--yellow-400);
-  transform: rotate(-32deg);
+  height: 24px;
+  border-left: 3px dotted currentColor;
+  transform: rotate(-36deg);
 }
 .callout::after {
-  transform: rotate(32deg);
+  transform: rotate(36deg);
 }
 /* 色付きの線のアイコン。色は工程のまとまり（話す＝青、つくって試す＝黄、頼む＝緑） */
 .fi {
@@ -859,7 +858,7 @@ button.pj:hover {
   }
   .callout {
     gap: var(--s3);
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 @media (max-width: 350px) {
