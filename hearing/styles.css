@@ -296,6 +296,10 @@ main {
   border-radius: var(--r-lg);
   background: var(--white);
 }
+/* 会話を始めるまでは使えないので出さない（はじめの説明と「会話をはじめる」を広く見せる） */
+.composer.idle {
+  display: none;
+}
 .ctrl {
   display: flex;
   align-items: center;

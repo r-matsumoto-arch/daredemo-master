@@ -18,15 +18,16 @@ body {
   width: 100%;
   margin: 0 auto;
 }
-/* 最初の画面とログインの上側に敷く景色（ブランドの印と同じ、重なる板） */
-.home::before,
+/* 最初の画面の上側とログインの後ろに敷く景色（ブランドの印と同じ、重なる板） */
+body:has(.home) {
+  background: var(--blue-50) url('scene.svg') center var(--head) / max(100%, 1460px) auto no-repeat;
+}
 .entry::before {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   z-index: -1;
-  height: 420px;
-  background: var(--blue-200) url('scene.svg') center bottom / cover no-repeat;
+  background: var(--blue-200) url('scene.svg') center bottom / max(100%, 900px) auto no-repeat;
 }
 .row {
   display: flex;
@@ -242,10 +243,6 @@ button.flowstep:hover b {
   max-width: none;
   padding: var(--s7) var(--s6) var(--s8);
 }
-.entry::before {
-  height: 100%;
-  background-size: max(100%, 900px) auto;
-}
 .welcome {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -301,13 +298,9 @@ button.flowstep:hover b {
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: var(--s5) var(--s6);
   align-items: start;
+  align-content: start;
   max-width: 1240px;
   padding: var(--s6) var(--s6) var(--s8);
-}
-#main.home::before {
-  left: 50%;
-  width: 100vw;
-  transform: translateX(-50%);
 }
 .home #left {
   display: contents;
@@ -523,9 +516,6 @@ button.flowstep:hover b {
 .lower.actions > .btn:first-child,
 .footrow .row > .btn:first-child {
   margin-left: calc(var(--s3) * -1);
-}
-.guideHead .actions > .btn:last-child {
-  margin-right: calc(var(--s3) * -1);
 }
 .revisionTitle {
   display: flex;

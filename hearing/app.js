@@ -89,7 +89,11 @@
   // ---------------- 表示: ステータス ----------------
   // 接続の状態は下の「待機中」などの文（setState）で伝える。ヘッダーに状態の表示は置かない
   function setStatus() {}
-  function setState(title, sub) { $('#stateText').innerHTML = '<b>' + Preview.esc(title) + '</b>' + Preview.esc(sub || ''); }
+  // 話す・入力する欄は、最初の接続を始めるまで出さない（idle）
+  function setState(title, sub) {
+    $('#composer').classList.remove('idle');
+    $('#stateText').innerHTML = '<b>' + Preview.esc(title) + '</b>' + Preview.esc(sub || '');
+  }
   function updateUsage() {
     var s = S.usageSec || (S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0);
     $('#usage').textContent = s ? '会話 ' + Math.floor(s / 60) + '分' + ('0' + (s % 60)).slice(-2) + '秒' : '';
