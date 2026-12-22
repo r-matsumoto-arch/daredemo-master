@@ -14,7 +14,7 @@ let ticket = {},
   loginNote = '';
 const delivered = () => ['pending', 'sent'].includes(ticket.status);
 const readyForAI = () => !!config.claude;
-const logo = () => `<div class="brand" aria-label="ダレデモマスター">${mark()}<b>ダレデモ<em>マスター</em></b></div>`;
+const logo = () => `<div class="brand" aria-label="ダレデモマスター">${mark()}<b>ダレデモマスター</b></div>`;
 const FEATURES = [
   ['AIが業務をヒアリング', 1],
   ['要件定義書と説明資料も自動作成', 3],

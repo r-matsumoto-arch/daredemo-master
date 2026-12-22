@@ -121,7 +121,7 @@ function offlineNotes(source, label) {
  <title>${esc(p.title)}　${artifact}｜ダレデモマスター</title>
  <style>
  *{box-sizing:border-box}body{margin:0;color:#000;font:14px/1.75 system-ui,'Noto Sans CJK JP',sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;word-break:auto-phrase}header{background:#fff;border-bottom:1px solid #ccc;display:flex;gap:16px;align-items:center;height:60px;padding:0 24px;flex:none;min-width:0}
- .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif}.brand em{font-style:normal;color:#0055ad}
+ .brand{display:flex;gap:8px;align-items:center;font:700 20px/1.3 'Segoe UI',Arial,sans-serif;white-space:nowrap;flex:none}.brand strong{font:800 18px/1.4 "Yu Gothic UI",Meiryo,"Noto Sans CJK JP",sans-serif;color:#0055ad}
  h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;font-size:15px;font-weight:600;border-left:1px solid #ccc;padding:0 0 0 16px}
  .rev{font-size:13px;white-space:nowrap;color:#626264}.mode{margin-left:auto;color:#626264;display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap}
  iframe{border:0;display:block;flex:1 1 auto;width:100%;min-height:0;background:#fff}
@@ -135,7 +135,7 @@ function offlineNotes(source, label) {
  @media(max-width:720px){header{height:56px;padding:0 12px;gap:8px}h1{font-size:13px;padding-left:8px}.brand{font-size:17px;gap:4px}.brand svg{width:24px}.rev{display:none}.mode{display:none}#openNote{margin-left:auto;font-size:13px;padding:0 12px}textarea{font-size:16px}}
  @media(max-width:490px){header{height:auto;min-height:56px;flex-wrap:wrap;padding:8px 12px}header h1{order:3;flex-basis:100%;border:none;padding:0;font-size:13px}}@media print{header,dialog{display:none}iframe,body{height:auto;overflow:visible}}
  </style></head><body>
- <header><div class="brand"><svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><path fill="#00234b" d="M2 28 20 19 38 28 20 37Z"/><g stroke="#fff" stroke-width="1.8"><path fill="#0055ad" d="M1 20 20 10 39 20 20 30Z"/><path fill="#008bf2" d="M1 11 20 1 39 11 20 21Z"/></g></svg><strong>ダレデモ<em>マスター</em></strong></div>
+ <header><div class="brand"><svg width="29" height="29" viewBox="0 0 40 40" aria-hidden="true"><path fill="#00234b" d="M2 28 20 19 38 28 20 37Z"/><g stroke="#fff" stroke-width="1.8"><path fill="#0055ad" d="M1 20 20 10 39 20 20 30Z"/><path fill="#008bf2" d="M1 11 20 1 39 11 20 21Z"/></g></svg><strong>ダレデモマスター</strong></div>
  <h1 title="${esc(p.title)}">${esc(p.title)}</h1><span class="rev">${artifact}</span>
  <span class="mode"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"><path d="M12 2Q15 5 20 6V12Q20 18 12 22 4 18 4 12V6Q9 5 12 2ZM8 12L11 15 16 9"/></svg>外部送信なし</span>
  <button id="openNote" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5H5Q3 5 3 7V19Q3 21 5 21H17Q19 21 19 19V11M17 4L9 12 8 16 12 15 21 6Q22 5 20 3 19 2 17 4ZM16 5L19 8"/></svg>改善点を伝える</button></header>
