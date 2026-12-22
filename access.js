@@ -104,7 +104,7 @@ function inboxItem(x) {
     status: String(x.status || ''),
   };
 }
-async function openInbox() {
+async function openInbox(receipt) {
   if (!config.admin) throw Error('管理者のみ利用できます。');
   pop('AIチーム管理', '<div class="deskWait">読み込み中</div>', 'desk', true);
   const node = $('.deskWait');
@@ -147,6 +147,8 @@ async function openInbox() {
   $('#queueSearch').oninput = draw;
   $('#queueFilter').onchange = draw;
   draw();
+  const asked = receipt ? items.findIndex((x) => x.receipt === receipt) : -1;
+  if (asked >= 0) detail(asked);
 }
 function detail(i) {
   const item = inboxData.items[i];
@@ -181,9 +183,7 @@ async function deskAction(a, i) {
       return;
     }
     await call('team.update', { receipt, status: $('#newState').value });
-    await openInbox();
-    const n = inboxData ? inboxData.items.findIndex((x) => x.receipt === receipt) : -1;
-    if (n >= 0 && $('#deskDetail')) detail(n);
+    await openInbox(receipt);
     if ($('#stateNotice')) $('#stateNotice').textContent = '保存しました。';
   } catch (e) {
     if (tab) tab.close();

@@ -1077,6 +1077,7 @@ async function boot() {
   const last = getLocal('last');
   const id = asked || (PROJECT_ID.test(last) && projectList.some((x) => x.id === last) ? last : '');
   const pick = Number(q.get('stage'));
+  const receipt = /^[A-F0-9]{8}$/.test(q.get('team') || '') ? q.get('team') : ''; // from the mail to the admins
   if (id)
     try {
       await openProject(id, !!asked && q.get('step') === '4');
@@ -1088,5 +1089,6 @@ async function boot() {
       if (e.code === 'NOTFOUND') putLocal('last', '');
       else notify(e.message, true);
     }
+  if (receipt && config.admin) await openInbox(receipt);
 }
 boot();
