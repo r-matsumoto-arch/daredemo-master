@@ -101,14 +101,14 @@ function consultation(index, question = '') {
 }
 // One icon per choice, in the order of TEAM_OPTIONS.
 const OPTION_ICONS = ['wand-sparkles', 'users', 'shield-check', 'cable', 'ellipsis'];
+// Always opens empty: what was typed before closing, or sent in an earlier request, does not come back.
 function askTeam() {
-  const selected = surveyForm || ticket;
   pop(
     'AIチームに依頼',
     `<div class="requestForm">
  <h3 class="rqLead">仕上げたいところ</h3>
- <div class="rqOptions">${TEAM_OPTIONS.map((s, i) => `<label>${ic(OPTION_ICONS[i] || 'ellipsis', 24)}<input type="checkbox" value="${i}" ${selected.preferences?.includes(i) ? 'checked' : ''}><span>${esc(s)}</span></label>`).join('')}</div>
- <label class="field">ご希望<textarea id="wishes" rows="1" maxlength="3000" placeholder="例　営業部の5人で共有し、他人の案件は編集不可">${esc(selected.notes || '')}</textarea></label>
+ <div class="rqOptions">${TEAM_OPTIONS.map((s, i) => `<label>${ic(OPTION_ICONS[i] || 'ellipsis', 24)}<input type="checkbox" value="${i}"><span>${esc(s)}</span></label>`).join('')}</div>
+ <label class="field">ご希望<textarea id="wishes" rows="1" maxlength="3000" placeholder="例　営業部の5人で共有し、他人の案件は編集不可"></textarea></label>
  <p id="surveyError" role="alert"></p><div class="actions">${button('close', '戻る', 'arrow-left')}${button('submitRequest', '送信', 'arrow-up', 'primary')}</div></div>`,
     'survey',
   );

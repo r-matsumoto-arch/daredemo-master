@@ -9,7 +9,6 @@ const activeVersion = () => (buildIndex < 0 ? p.builds.length - 1 : buildIndex);
 const plan = () => p.builds.at(-1)?.plan;
 let ticket = {},
   celebration,
-  surveyForm = null,
   loginState = 'wait',
   loginNote = '';
 const delivered = () => ['pending', 'sent'].includes(ticket.status);
@@ -87,13 +86,10 @@ function ticketOf(r) {
     receipt: r.receipt || '',
     version: r.version || '',
     at: typeof at === 'number' ? at : Date.parse(at) || 0,
-    preferences: (r.choices || r.preferences || []).filter((x) => Number.isInteger(x)),
-    notes: r.text ?? r.notes ?? '',
   };
 }
 async function loadReceipt() {
   ticket = p.id ? ticketOf(await call('team.status', { id: p.id })) : {};
-  surveyForm = null;
 }
 // AI team inbox (admins). Items: requests as the server keeps them.
 let inboxData = null;

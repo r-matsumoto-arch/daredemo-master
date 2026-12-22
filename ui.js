@@ -641,7 +641,6 @@ async function openProject(id, wantBuild = false, fetched = null) {
   for (const k of Object.keys(DECKS))
     if (known?.[DECKS[k].kind]?.left > 60000 && hasDeck(k) && !deckOf(k).state) takePages((decks[deckKey(k)] = { thumbs: [], at: Date.now() }), known[DECKS[k].kind]);
   ticket = ticketOf(request);
-  surveyForm = null;
   inputCache = '';
   nowStatus = '保存済み';
   smallPreview = false;
@@ -815,7 +814,6 @@ async function act(command) {
           }
         }
         ticket = {};
-        surveyForm = null;
         close();
         p = newProject();
         savedShape = '';
@@ -1135,7 +1133,6 @@ document.addEventListener('change', async (e) => {
         if (p.step >= 5 && (!plan() || p.approved !== p.builds.length || p.done.length !== plan().steps.length))
           p.step = 4;
         ticket = {};
-        surveyForm = null;
         advance(p.step, defaultView());
         inputCache = '';
         await save(true);

@@ -93,7 +93,6 @@ async function studioActions(a, i) {
     case 'submitRequest': {
       const selected = $$('.rqOptions input:checked').map((e) => +e.value),
         notes = $('#wishes').value.trim();
-      surveyForm = { preferences: selected, notes };
       const warn = $('#surveyError'),
         submit = $('[data-action="submitRequest"]');
       if (!selected.length) {
@@ -113,8 +112,8 @@ async function studioActions(a, i) {
           const r = await call('team.submit', {
             id: p.id,
             rev: p.rev,
-            choices: surveyForm.preferences,
-            text: surveyForm.notes,
+            choices: selected,
+            text: notes,
             ...bundleFields(),
           });
           const sent = ticketOf(r);
@@ -126,10 +125,7 @@ async function studioActions(a, i) {
                 receipt: r?.receipt || '',
                 version: p.builds.length,
                 at: Date.now(),
-                preferences: surveyForm.preferences,
-                notes: surveyForm.notes,
               };
-          surveyForm = null;
           render();
           $('#handOff')?.scrollIntoView({ block: 'nearest' });
           celebrate();
