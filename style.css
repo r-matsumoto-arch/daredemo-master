@@ -165,7 +165,7 @@ progress::-moz-progress-bar {
   left: 21px;
   top: 58px;
   bottom: -6px;
-  border-left: 3px dotted var(--blue-400);
+  border-left: 3px dotted var(--dash);
 }
 .flowstep {
   display: flex;
@@ -325,7 +325,7 @@ button.flowstep:hover b {
 }
 .dropbox {
   padding: var(--s4);
-  border: 2px dashed var(--blue-400);
+  border: 2px dashed var(--dash);
   border-radius: var(--r);
   background: var(--white);
   transition: border-color var(--t);
@@ -367,7 +367,7 @@ button.flowstep:hover b {
   gap: var(--s3);
   flex-wrap: wrap;
   padding-top: var(--s4);
-  border-top: 2px dashed var(--blue-200);
+  border-top: 1px solid var(--line);
 }
 /* ファイルを選ぶ・URL・追加は同じ高さ */
 .fileMethods .btn,

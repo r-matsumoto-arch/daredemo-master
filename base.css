@@ -45,6 +45,8 @@
   --primary: var(--highlight);
   --primary-hover: var(--blue-1200);
   --focus: var(--blue-600);
+  --groove: var(--control); /* 工程・切り替えの溝、タブの帯 */
+  --dash: var(--gray-400); /* 点線の枠 */
   /* 余白の段階 */
   --s1: 4px;
   --s2: 8px;
@@ -404,13 +406,14 @@ button {
 .fi.ask {
   background: var(--success);
 }
-/* 切り替え: 薄い青の溝の中で、選んでいるものだけが白く浮く */
+/* 切り替え: 薄いグレーの溝の中で、選んでいるものだけが白く浮く */
 .switch {
   display: flex;
   gap: var(--s1);
   padding: var(--s1);
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: var(--blue-200);
+  background: var(--groove);
 }
 .switch button {
   flex: 1;
@@ -438,14 +441,14 @@ button {
   color: var(--primary);
   font-weight: 700;
 }
-/* 見出しのタブ: 薄い青の帯に載せ、開いているタブだけが白く、上に太い線 */
+/* 見出しのタブ: 薄いグレーの帯に載せ、開いているタブだけが白く、上に太い線 */
 .sheettabs {
   display: flex;
   flex: none;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  background: var(--blue-200);
+  background: var(--groove);
 }
 .sheettabs button {
   display: inline-flex;
@@ -576,7 +579,7 @@ button.pj:hover {
   font-size: 13px;
   color: var(--label);
 }
-/* 工程: 薄い青の溝に並ぶ白いボタン。開いている工程だけが濃い青。終えた工程はチェック、進行中の工程は青い枠 */
+/* 工程: 薄いグレーの溝に並ぶ白いボタン。開いている工程だけが濃い青。終えた工程はチェック、進行中の工程は青い枠 */
 .stepnav {
   height: var(--nav-h);
   padding: 0 var(--s5) var(--s3);
@@ -587,7 +590,7 @@ button.pj:hover {
   height: 100%;
   padding: var(--s1);
   border-radius: 14px;
-  background: var(--blue-200);
+  background: var(--groove);
 }
 .stepnav li {
   display: flex;

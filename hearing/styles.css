@@ -111,7 +111,7 @@ main {
   background: var(--primary);
 }
 .row.peer .bubble {
-  border: 2px dashed var(--blue-400);
+  border: 2px dashed var(--dash);
 }
 .row.peer .bubble::before {
   display: none;
@@ -190,7 +190,7 @@ main {
 }
 .guide {
   padding: var(--s4) var(--s5);
-  border: 2px dashed var(--blue-400);
+  border: 2px dashed var(--dash);
   border-radius: var(--r-lg);
   background: var(--white);
   font-size: 15px;
@@ -356,7 +356,7 @@ main {
   justify-content: space-between;
   flex-wrap: wrap;
   flex: none;
-  background: var(--blue-200);
+  background: var(--groove);
 }
 .opens {
   display: flex;
@@ -516,7 +516,7 @@ main {
   place-items: center;
   aspect-ratio: 16 / 9;
   padding: var(--s5);
-  border: 2px dashed var(--blue-400);
+  border: 2px dashed var(--dash);
   border-radius: var(--r);
   background: var(--white);
   text-align: center;
