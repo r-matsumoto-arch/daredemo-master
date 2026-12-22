@@ -620,8 +620,18 @@ async function act(command) {
         return await openProject(key);
       case 'delete':
         return confirmBox('この案件を削除しますか？', '元に戻せません。', 'remove:' + key, '削除');
-      case 'remove':
-        await removeProject(key);
+      case 'remove': {
+        const go = $('.rightend .primary', dialog);
+        if (!go || go.disabled) return;
+        go.disabled = true;
+        go.textContent = '削除しています…';
+        try {
+          await removeProject(key);
+        } catch (e) {
+          go.disabled = false;
+          go.textContent = '削除';
+          throw e;
+        }
         notify('削除しました。');
         if (p.id === key) {
           clearTimeout(saveTimer);
@@ -635,6 +645,7 @@ async function act(command) {
           render();
         }
         return await historyList();
+      }
       case 'new':
         ticket = {};
         surveyForm = null;

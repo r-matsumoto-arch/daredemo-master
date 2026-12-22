@@ -157,7 +157,7 @@ function detail(i) {
  <h2>${esc(item.title)}</h2><p>${esc(item.email)}<br>受付　${esc(new Date(item.at).toLocaleString('ja-JP'))}　返信目安　${esc(due)}</p><hr>
  <h3>仕上げの希望</h3><ul>${item.options.map((s) => '<li>' + esc(s) + '</li>').join('')}</ul>
  <p class="noteText">${esc(item.notes || '補足なし')}</p>${button('openFolder:' + i, 'フォルダを開く', 'folder-open', 'outline')}
- <div class="setupRow"><label for="newState">対応状況</label><select id="newState">${TEAM_STATUSES.map((s) => `<option ${s === item.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>${button('setState:' + i, '保存', 'check', 'primary')}</div><p role="alert" id="stateNotice"></p>`;
+ <div class="setupRow"><label for="newState">対応状況</label><select id="newState">${TEAM_STATUSES.map((s) => `<option ${s === item.status ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>${button('setState:' + i, '保存', 'check', 'primary')}</div><p class="linkFeedback" role="status" id="stateNotice"></p>`;
 }
 const deskCommands = ['inbox', 'queueRow', 'setState', 'openFolder'];
 async function deskAction(a, i) {
@@ -188,8 +188,10 @@ async function deskAction(a, i) {
   } catch (e) {
     if (tab) tab.close();
     const msg = $('#stateNotice');
-    if (msg) msg.textContent = e.message;
-    else notify(e.message, true);
+    if (msg) {
+      msg.textContent = e.message;
+      msg.classList.add('invalid');
+    } else notify(e.message, true);
   } finally {
     if (b) b.disabled = false;
   }
