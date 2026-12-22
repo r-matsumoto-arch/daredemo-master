@@ -158,13 +158,92 @@ var LH = (function () {
       });
       return { lanes: lanes, nodes: nodes, map: map, colW: colW };
     },
-    // 接続点: 0=上,1=左,2=下,3=右
-    sites: function (a, b) {
-      if (b.col > a.col) return [3, 1];
-      if (b.col === a.col) return b.laneIndex > a.laneIndex ? [2, 0] : [0, 2];
-      if (b.laneIndex > a.laneIndex) return [0, 0];
-      if (b.laneIndex < a.laneIndex) return [0, 2];
-      return [2, 2];
+    // 線の道すじ。接続点: 0=上,1=左,2=下,3=右（Googleスライドの折れ線と同じ曲がり方）
+    path: function (a, b, fs, ts) {
+      function at(n, i) { return [n.x + (i === 1 ? 0 : i === 3 ? n.w : n.w / 2), n.y + (i === 0 ? 0 : i === 2 ? n.h : n.h / 2)]; }
+      var s = at(a, fs), e = at(b, ts), hs = fs % 2 === 1, he = ts % 2 === 1, D = 18, m;
+      if (hs && he) {
+        m = fs !== ts ? (s[0] + e[0]) / 2 : fs === 3 ? Math.max(s[0], e[0]) + D : Math.min(s[0], e[0]) - D;
+        return [s, [m, s[1]], [m, e[1]], e];
+      }
+      if (!hs && !he) {
+        m = fs !== ts ? (s[1] + e[1]) / 2 : fs === 2 ? Math.max(s[1], e[1]) + D : Math.min(s[1], e[1]) - D;
+        return [s, [s[0], m], [e[0], m], e];
+      }
+      return hs ? [s, [e[0], s[1]], e] : [s, [s[0], e[1]], e];
+    },
+    // 線の出入り口の候補（先にあるものほど自然）
+    ways: function (a, b) {
+      var down = b.laneIndex > a.laneIndex, o = down ? 2 : 0, i = down ? 0 : 2;
+      if (b.laneIndex === a.laneIndex) return b.col > a.col ? [[3, 1], [2, 2], [0, 0]] : [[2, 2], [0, 0]];
+      if (b.col > a.col) return [[3, i], [o, 1], [3, 1], [o, i]];
+      if (b.col === a.col) return [[o, i], [3, 3], [1, 1]];
+      return [[o, i], [1, i], [o, 3], [2, 2], [0, 0]];
+    },
+    // 線の出入り口を決める: ほかの箱を横切らず、線どうしが重ならない組み合わせを選ぶ
+    route: function (G, edges) {
+      var top = G.lanes[0].y, last = G.lanes[G.lanes.length - 1], bottom = last.y + last.h;
+      function through(p, q, n, m) {
+        return Math.min(p[0], q[0]) < n.x + n.w + m && Math.max(p[0], q[0]) > n.x - m && Math.min(p[1], q[1]) < n.y + n.h + m && Math.max(p[1], q[1]) > n.y - m;
+      }
+      function meet(p, q, r, t) { // 2本の線分: 重なる=6、交わる=2
+        var v1 = p[0] === q[0], v2 = r[0] === t[0], k = v1 ? 1 : 0;
+        if (v1 !== v2) {
+          var v = v1 ? [p, q] : [r, t], h = v1 ? [r, t] : [p, q];
+          return v[0][0] > Math.min(h[0][0], h[1][0]) && v[0][0] < Math.max(h[0][0], h[1][0]) && h[0][1] > Math.min(v[0][1], v[1][1]) && h[0][1] < Math.max(v[0][1], v[1][1]) ? 2 : 0;
+        }
+        return Math.abs(p[1 - k] - r[1 - k]) < 3 && Math.min(p[k], q[k]) < Math.max(r[k], t[k]) && Math.max(p[k], q[k]) > Math.min(r[k], t[k]) ? 6 : 0;
+      }
+      var E = edges.map(function (e) {
+        var a = G.map[e.from], b = G.map[e.to];
+        return { a: a, b: b, ways: Flow.ways(a, b).map(function (w, k) {
+          var P = Flow.path(a, b, w[0], w[1]), cost = k * (a.laneIndex === b.laneIndex ? 4 : 1); // 同じ担当の隣どうしは、なるべくまっすぐ
+          for (var i = 1; i < P.length; i++) {
+            G.nodes.forEach(function (n) { if (through(P[i - 1], P[i], n, n === a || n === b ? -1 : 1)) cost += 100; });
+            if (P[i][1] < top || P[i][1] > bottom) cost += 20;
+          }
+          return { w: w, P: P, cost: cost };
+        }) };
+      });
+      function clash(x, X, y, Y) {
+        if (x.a === y.a && X.w[0] === Y.w[0]) return 4; // 同じ箱の同じ辺から2本出る
+        if ((x.a === y.b && X.w[0] === Y.w[1]) || (x.b === y.a && X.w[1] === Y.w[0])) return 6; // 入る線と出る線が同じ辺
+        if (x.a === y.a || x.b === y.b) return 0;
+        var c = 0;
+        for (var i = 1; i < X.P.length; i++) for (var j = 1; j < Y.P.length; j++) c = Math.max(c, meet(X.P[i - 1], X.P[i], Y.P[j - 1], Y.P[j]));
+        return c;
+      }
+      // 組み合わせの点数を先に求め、1本ずつ入れ替えて最も良いものへ。行き止まりを避けるため、出発点を変えて試す
+      var C = E.map(function (x) { return x.ways.map(function (X) { return E.map(function (y) { return y.ways.map(function (Y) { return x === y ? 0 : clash(x, X, y, Y); }); }); }); });
+      function settle(at) {
+        for (var pass = 0, moved = true; moved && pass < 6; pass++) {
+          moved = false;
+          E.forEach(function (x, i) {
+            var low = Infinity, best = 0;
+            x.ways.forEach(function (X, k) {
+              var c = at.reduce(function (t, n, j) { return t + C[i][k][j][n]; }, X.cost);
+              if (c < low) { low = c; best = k; }
+            });
+            if (best !== at[i]) { at[i] = best; moved = true; }
+          });
+        }
+        return at.reduce(function (t, k, i) { return t + E[i].ways[k].cost + at.reduce(function (u, n, j) { return u + C[i][k][j][n] / 2; }, 0); }, 0);
+      }
+      var zero = E.map(function () { return 0; }), pick = zero.slice(), low = settle(pick);
+      E.forEach(function (x, i) {
+        for (var k = 1; k < x.ways.length; k++) {
+          var at = pick.slice(); at[i] = k;
+          // その線を固定したまま、まわりを合わせてから全体を整える
+          E.forEach(function (y, j) {
+            var lo = Infinity, best = at[j];
+            if (j !== i) y.ways.forEach(function (Y, n) { var c = at.reduce(function (t, m, q) { return t + C[j][n][q][m]; }, Y.cost); if (c < lo) { lo = c; best = n; } });
+            at[j] = best;
+          });
+          var sum = settle(at);
+          if (sum < low) { low = sum; pick = at; }
+        }
+      });
+      return E.map(function (x, i) { return x.ways[pick[i]].w; });
     }
   };
 
@@ -176,6 +255,20 @@ var LH = (function () {
     if (kind === 'ai') { s.fill = PAL.navy; s.color = PAL.white; s.bold = true; }
     if (hasNote && kind !== 'ai' && kind !== 'decision') { s.stroke = PAL.navy; s.sw = 2; }
     return s;
+  }
+
+  // 1行に入らないラベルは、助詞の後か、漢字とカタカナの境目で2行に折る（1文字だけ次の行に落ちるのを防ぐ）
+  function foldLabel(text, w) {
+    var cw = Math.max(4, (w - 14.4) * 0.95), u = units(text), best = 0, low = Infinity;
+    if (u * MIN <= cw) return text;
+    for (var i = 2; i < text.length - 1; i++) {
+      var p = text.charAt(i - 1), q = text.charAt(i), kana = /[ぁ-ん]/, kata = /[ァ-ヶー]/, kan = /[一-龠々]/;
+      var after = /[のへとをにでやがは・、）]/.test(p) && !kana.test(q);
+      if (!after && !((kata.test(p) && kan.test(q)) || (kan.test(p) && kata.test(q)))) continue;
+      var l = units(text.slice(0, i)), r = u - l, c = Math.abs(l - r) + (after ? 0 : 1.5);
+      if (Math.max(l, r) * MIN <= cw && c < low) { low = c; best = i; }
+    }
+    return best ? text.slice(0, best) + '\n' + text.slice(best) : text;
   }
 
   function flowPrims(flow, x, y, w, h) {
@@ -194,7 +287,7 @@ var LH = (function () {
       // 図形と文字を分ける: 文字は図形より少し広い透明の枠に置き、内側余白で折り返しが増えるのを防ぐ
       P.push(box({ id: 'n_' + nd.id, shape: st.shape, x: nd.x, y: nd.y, w: nd.w, h: nd.h, fill: st.fill, stroke: st.stroke, sw: st.sw }));
       var ex = nd.kind === 'decision' ? 4 : 7;
-      P.push(fittedFew(txt({ x: nd.x - ex, y: nd.y, w: nd.w + ex * 2, h: nd.h, text: nd.label, color: st.color, bold: st.bold, align: 'center', valign: 'middle' }), 14, 12));
+      P.push(fittedFew(txt({ x: nd.x - ex, y: nd.y, w: nd.w + ex * 2, h: nd.h, text: foldLabel(nd.label, nd.w + ex * 2), color: st.color, bold: st.bold, align: 'center', valign: 'middle' }), 14, 12));
     });
     G.nodes.forEach(function (nd) {
       if (!nd.num) return;
@@ -202,10 +295,9 @@ var LH = (function () {
       P.push(box({ shape: 'ellipse', x: mx, y: my, w: d, h: d, fill: PAL.navy }));
       P.push(txt({ x: mx + d / 2 - 15, y: my - 2, w: 30, h: d + 4, text: String(nd.num), size: 12, color: PAL.white, bold: true, align: 'center', valign: 'middle' }));
     });
-    L.edges.forEach(function (e) {
-      var a = G.map[e.from], b = G.map[e.to];
-      if (!a || !b) return;
-      var s = Flow.sites(a, b);
+    var links = L.edges.filter(function (e) { return G.map[e.from] && G.map[e.to]; }), ways = Flow.route(G, links);
+    links.forEach(function (e, i) {
+      var s = ways[i];
       P.push({ t: 'conn', from: 'n_' + e.from, to: 'n_' + e.to, fs: s[0], ts: s[1], color: PAL.sub, sw: 1.25, arrow: true });
     });
     // 分岐の条件（線のラベル）は図の中に置くと重なりやすいので、図の下に1行でまとめる
@@ -582,7 +674,7 @@ var LH = (function () {
       (sc.prims || []).forEach(function (p) {
         if (p.warn) out.push((i + 1) + 'ページ: ' + p.warn);
         if (p.size && p.size < MIN) out.push((i + 1) + 'ページ: 文字が' + MIN + 'pt未満です');
-        var b = p.t === 'table' ? { x: p.x, y: p.y, r: p.x + p.colW.reduce(function (a, c) { return a + c; }, 0), btm: p.y + p.rowH.reduce(function (a, c) { return a + c; }, 0) } : (p.w ? { x: p.x, y: p.y, r: p.x + p.w, btm: p.y + p.h } : null);
+        var b = p.t === 'table' ? { x: p.x, y: p.y, r: p.x + p.colW.reduce(function (a, c) { return a + c; }, 0), btm: p.y + p.rowH.reduce(function (a, c) { return a + c; }, 0) } : (p.w ? { x: p.x, y: p.y, r: p.x + p.w - (p.t === 'text' ? 7 : 0), btm: p.y + p.h } : null); // 文字だけの枠の内側余白は見えない
         if (b && (b.x < BODY.x - 8 || b.r > BODY.r + 8 || b.btm > BODY.bottom + 2)) out.push((i + 1) + 'ページ: 本文領域からはみ出す要素があります');
       });
     });

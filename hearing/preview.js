@@ -26,26 +26,10 @@ var Preview = (function () {
     return '<foreignObject x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '"><div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;justify-content:' + vi + ';' + inset + ';overflow:hidden">' +
       '<div style="font-size:' + (p.size || 12) + 'px;line-height:' + LH.LINE + ';color:' + (p.color || PAL.ink) + ';font-weight:' + (p.bold ? 700 : 400) + ';text-align:' + (p.align || 'left') + ';white-space:pre-wrap;overflow-wrap:anywhere;align-self:stretch">' + esc(p.text) + '</div></div></foreignObject>';
   }
-  function site(b, i) {
-    if (b.shape === 'ellipse' || true) {
-      if (i === 0) return [b.x + b.w / 2, b.y];
-      if (i === 1) return [b.x, b.y + b.h / 2];
-      if (i === 2) return [b.x + b.w / 2, b.y + b.h];
-      return [b.x + b.w, b.y + b.h / 2];
-    }
-  }
   function connPath(p, map) {
     var a = map[p.from], b = map[p.to];
     if (!a || !b) return '';
-    var s = site(a, p.fs), e = site(b, p.ts), d;
-    var hz = function (i) { return i === 1 || i === 3; };
-    if (hz(p.fs) && hz(p.ts)) { var mx = (s[0] + e[0]) / 2; d = 'M' + s + ' H' + mx + ' V' + e[1] + ' H' + e[0]; }
-    else if (!hz(p.fs) && !hz(p.ts)) {
-      if (p.fs === p.ts) { var ly = p.fs === 2 ? Math.max(s[1], e[1]) + 12 : Math.min(s[1], e[1]) - 12; d = 'M' + s + ' V' + ly + ' H' + e[0] + ' V' + e[1]; }
-      else { var my = (s[1] + e[1]) / 2; d = 'M' + s + ' V' + my + ' H' + e[0] + ' V' + e[1]; }
-    }
-    else if (hz(p.fs)) d = 'M' + s + ' H' + e[0] + ' V' + e[1];
-    else d = 'M' + s + ' V' + e[1] + ' H' + e[0];
+    var pts = LH.Flow.path(a, b, p.fs, p.ts), s = pts[0], e = pts[pts.length - 1], d = 'M' + pts.join(' L');
     var out = '<path d="' + d + '" fill="none" stroke="' + (p.color || '#888') + '" stroke-width="' + (p.sw || 1) + '"' + (p.arrow ? ' marker-end="url(#ah)"' : '') + '/>';
     if (p.label) {
       var lx = (s[0] + e[0]) / 2, ly2 = (s[1] + e[1]) / 2;
