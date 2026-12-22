@@ -830,8 +830,7 @@ button.flowstep:hover b {
   border-left: 1px solid var(--gray-600);
 }
 .tabs .btn.chosen,
-.mobiletabs .btn.chosen,
-.thumbs .btn.chosen {
+.mobiletabs .btn.chosen {
   background: var(--primary);
   color: var(--white);
   text-decoration-line: none;
@@ -903,12 +902,8 @@ button.flowstep:hover b {
   white-space: pre-wrap;
 }
 .slidezone {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   display: flex;
   flex-direction: column;
-  justify-content: safe center;
   gap: var(--s4);
   padding: var(--s4);
 }
@@ -930,28 +925,8 @@ button.flowstep:hover b {
 .slidezone .googleLinks {
   margin: 0;
 }
-.slidezone .row.central {
-  font-family: Manrope, sans-serif;
-  font-weight: 700;
-  gap: var(--s3);
-}
-.thumbs {
-  display: flex;
-  gap: var(--s2);
-  flex: none;
-  overflow-x: auto;
-  padding-bottom: var(--s2);
-  scrollbar-width: thin;
-}
-.thumbs .btn {
-  min-height: 40px;
-  font-size: 14px;
-  border-color: var(--line);
-  background: var(--white);
-}
-.thumbs .btn:hover {
-  border-color: var(--primary);
-  text-decoration-line: none;
+.deckwait {
+  margin: auto;
 }
 .btn.dock {
   flex: none;

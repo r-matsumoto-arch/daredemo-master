@@ -197,7 +197,7 @@ async function createBatch(request = '') {
     target: request ? currentBuild()?.plan?.target || p.target : p.target,
     request,
     version: activeVersion(),
-    focus: view === 'deck' ? 'スライド ' + (page + 1) + 'ページ' : view,
+    focus: view === 'deck' ? 'スライド ' + slideInView() + 'ページ' : view,
   };
   if (!kinds[extra.target]) extra.target = autoTarget();
   await run(

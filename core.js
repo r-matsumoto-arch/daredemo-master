@@ -72,7 +72,6 @@ const newProject = () => ({
 });
 let p = newProject(),
   view = 'flow',
-  page = 0,
   busy = '',
   phoneView = 'chat',
   dirty = false,
@@ -257,11 +256,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Jobs run on the server: task.work runs it now while this screen is open, the 1-minute trigger otherwise.
 async function waitJob(jobId, rev) {
   const start = Date.now();
-  let kick = call('task.work', { job: jobId })
-    .catch(() => {})
-    .then(() => {
-      kick = null;
-    });
+  let kick = null;
+  const work = () => {
+    kick = call('task.work', { job: jobId })
+      .catch(() => {})
+      .then(() => {
+        kick = null;
+      });
+  };
+  work();
   for (;;) {
     const wait = sleep(Date.now() - start < 30000 ? 3000 : 5000);
     await (kick ? Promise.race([wait, kick]) : wait);
@@ -276,6 +279,8 @@ async function waitJob(jobId, rev) {
       return s.result;
     }
     if (Date.now() - start > 900000) throw Error('処理時間の上限を超えました。');
+    // Waiting for its turn, or for a second try: ask again instead of leaving it to the trigger.
+    if (s.status === 'queued' && !kick) work();
   }
 }
 async function job(kind, extra = {}) {
@@ -362,7 +367,6 @@ function advance(n, tab = 'flow') {
   stageView = 0;
   view = tab;
   phoneView = 'chat';
-  page = 0;
   buildIndex = -1;
 }
 function nameFor(suffix) {

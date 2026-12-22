@@ -163,28 +163,53 @@ const deckKey = () => p.id + ' ' + (p.hearing?.slidesUrl || '');
 async function loadDeck() {
   const key = deckKey();
   if (!p.id || !hasDeck() || (deck.key === key && deck.state)) return;
-  deck = { key, state: 'loading', thumbs: [] };
-  try {
-    const r = await call('slides.thumbs', { id: p.id });
-    if (deck.key !== key) return;
+  const mine = { key, state: 'loading', thumbs: [], at: Date.now() };
+  deck = mine;
+  // Google limits page images per minute for everyone together: pages still missing are asked for again.
+  for (let n = 0; n < 6; n++) {
+    if (n) await sleep(15000);
+    if (deck !== mine || deckKey() !== key) return;
+    let r = null;
+    try {
+      r = await call('slides.thumbs', { id: p.id });
+    } catch {}
+    if (deck !== mine) return;
     const list = (Array.isArray(r?.thumbs) ? r.thumbs : []).slice(0, 60).map((u) => (shotURL(u) ? String(u) : ''));
-    deck = { key, state: list.some(Boolean) ? 'done' : 'error', thumbs: list };
-  } catch {
-    if (deck.key === key) deck = { key, state: 'error', thumbs: [] };
+    if (list.length) mine.thumbs = list;
+    mine.state = mine.thumbs.length ? 'done' : 'error';
+    if (view === 'deck' && deckKey() === key) renderRight();
+    if (!r?.more) return;
   }
-  if (view === 'deck' && deck.key === deckKey()) renderRight();
+}
+// Page images stop loading about 30 minutes after they were made: get new ones.
+function renewDeck() {
+  if (!deck.at || Date.now() - deck.at < 300000) return;
+  deck = { key: '', state: '', thumbs: [] };
+  loadDeck();
 }
 // Pages of the スライド tab: the Google slide images, or the HTML slides of an older project.
 const deckPages = () => (hasDeck() ? (deck.key === deckKey() && deck.state === 'done' ? deck.thumbs : []) : pages());
+// Every page, one under the other: the tab scrolls through the deck.
 function deckView() {
-  if (!hasDeck()) {
-    const list = pages();
-    return `<div class="slidezone">${googleLinks()}${list.length ? `<div class="slidebox">${sheetHTML(list[page], page)}</div><div class="row central">${tool('prev', 'chevron-left', '前のページ')}${page + 1} / ${list.length}${tool('next', 'chevron-right', '次のページ')}</div><div class="thumbs">${list.map((l, i) => button('page:' + i, esc(l.title), '', page === i ? 'chosen' : '')).join('')}</div>` : ''}</div>${list.length ? button('slides', 'HTMLで保存', 'download', 'dock') : ''}`;
-  }
   const list = deckPages();
-  if (!list.length) return `<div class="slidezone">${googleLinks()}</div>`;
-  const shot = shotURL(list[page]);
-  return `<div class="slidezone">${googleLinks()}<div class="slidebox shot">${shot ? `<img src="${shot}" alt="スライド ${page + 1}枚目" referrerpolicy="no-referrer">` : ''}</div><div class="row central">${tool('prev', 'chevron-left', '前のページ')}${page + 1} / ${list.length}${tool('next', 'chevron-right', '次のページ')}</div><div class="thumbs">${list.map((u, i) => button('page:' + i, String(i + 1), '', page === i ? 'chosen' : '', 'aria-label="' + (i + 1) + '枚目"')).join('')}</div></div>${button('slides', 'PDFで保存', 'download', 'dock')}`;
+  const pageHTML = hasDeck()
+    ? (u, i) =>
+        `<div class="slidebox shot">${shotURL(u) ? `<img src="${shotURL(u)}" alt="スライド ${i + 1}枚目" referrerpolicy="no-referrer">` : ''}</div>`
+    : (l, i) => `<div class="slidebox">${sheetHTML(l, i)}</div>`;
+  const wait = hasDeck() && deck.state === 'loading' ? '<p class="deckwait" role="status">スライドを読み込んでいます</p>' : '';
+  return `<div class="scroll slidezone">${googleLinks()}${list.map(pageHTML).join('') || wait}</div>${list.length ? button('slides', hasDeck() ? 'PDFで保存' : 'HTMLで保存', 'download', 'dock') : ''}`;
+}
+// The page being read (1, 2, …): the first one whose lower half is still on screen.
+function slideInView() {
+  const zone = $('.slidezone');
+  if (!zone) return 1;
+  const top = zone.getBoundingClientRect().top;
+  const boxes = $$('.slidebox', zone);
+  const i = boxes.findIndex((x) => {
+    const r = x.getBoundingClientRect();
+    return r.top + r.height / 2 > top;
+  });
+  return i < 0 ? boxes.length || 1 : i + 1;
 }
 // Google outputs of the hearing (creator-only files in the project's Drive folder).
 function googleLinks() {
@@ -207,8 +232,6 @@ function rightStage() {
   if (!tabs.some(([k]) => k === view)) view = tabs[0][0];
   const current = buildIndex < 0 ? p.builds.length - 1 : buildIndex;
   if (view === 'deck' && hasDeck()) loadDeck();
-  const count = deckPages().length;
-  if (page >= count || page < 0) page = 0;
   return `<div class="paneltop"><div class="tabs" role="group" aria-label="表示">${tabs.map(([a, t]) => button('tab:' + a, t, '', view === a ? 'chosen' : '', 'aria-pressed="' + (view === a) + '"')).join('')}</div></div>${
     view === 'doc'
         ? `<div class="scroll docpreview">${googleLinks()}${docHTML()}</div>${button('doc', 'Wordで保存', 'download', 'dock')}`
@@ -286,8 +309,10 @@ window.addEventListener('message', (event) => {
 function renderRight() {
   let r = $('#right');
   if (!r) return;
-  let top = $('.scroll', r)?.scrollTop || 0;
+  // Drawn again on the same tab: stay where the reader was. Another tab starts at its top.
+  const top = r.dataset.view === view ? $('.scroll', r)?.scrollTop || 0 : 0;
   r.innerHTML = rightStage();
+  r.dataset.view = view;
   r.className = homeLayout() ? 'base' : 'activepanel';
   if (p.step === 4 && p.builds.length && ['app', 'deck', 'doc'].includes(view)) {
     r.insertAdjacentHTML(
@@ -298,9 +323,17 @@ function renderRight() {
   if (currentBuild() && $('#left .revisionTitle span'))
     $('#left .revisionTitle span').textContent = 'v' + (activeVersion() + 1);
   attachFrame($('iframe', r));
-  // A page image that no longer loads (its link expired) leaves the frame empty; "Googleスライドを開く" stays.
-  const shot = $('.slidebox.shot img', r);
-  if (shot) shot.addEventListener('error', () => shot.remove(), { once: true });
+  // A page image that no longer loads (its link expired) leaves its frame empty until new ones arrive.
+  $$('.slidebox.shot img', r).forEach((img) =>
+    img.addEventListener(
+      'error',
+      () => {
+        img.remove();
+        renewDeck();
+      },
+      { once: true },
+    ),
+  );
   if ($('.scroll', r)) $('.scroll', r).scrollTop = top;
 }
 function switchPhone(key) {
@@ -731,15 +764,6 @@ async function act(command) {
         close();
         p.delivered = Date.now();
         break;
-      case 'prev':
-      case 'next':
-      case 'page': {
-        const count = deckPages().length;
-        if (!count) return;
-        page = a === 'page' ? i : (page + (a === 'prev' ? -1 : 1) + count) % count;
-        renderRight();
-        return;
-      }
       case 'appDownload':
         return download(
           offlineNotes(currentBuild().html, '試作品', activeVersion() + 1),

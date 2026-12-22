@@ -167,6 +167,9 @@
     return READS.has(action) && DROPPED.test(e.message);
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // 1–2 s, then longer (up to 8–16 s): about 45 s in all, so a rush of people at the same moment gets through.
+  const RETRIES = 6;
+  const backoff = (n) => Math.min(8000, 1000 * 2 ** n) * (1 + Math.random());
   async function call(action, payload, opts) {
     const ms = (opts && opts.timeout) || TIMEOUTS[action] || DEFAULT_MS;
     await connect();
@@ -174,8 +177,8 @@
       try {
         return await send(action, payload, ms);
       } catch (e) {
-        if (n >= 3 || !retryable(e, action)) throw e;
-        await sleep(1000 + Math.random() * 2000);
+        if (n >= RETRIES || !retryable(e, action)) throw e;
+        await sleep(backoff(n));
       }
     }
   }
