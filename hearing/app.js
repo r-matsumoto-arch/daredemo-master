@@ -160,7 +160,6 @@
   }
   function reveal(b) {
     if (b.pending) { b.pending = false; if (b.row) b.row.hidden = false; scrollDown(); }
-    if (b.role === 'ai') S.ackSent = false; // AIが返答したら、次の返答の「受け止めの一言」をまた選ぶ
   }
   // 発話の終わりに付いた相づち（「…ください。はい」）や、先頭の句読点を取り除く
   function tidyAi(b) {
@@ -196,7 +195,6 @@
     var whoCut = b && role === 'user' && S.mode === 'meet' && b.who !== who && gap > 300;
     if (!b || gap > limit || (otherCut && gap > 250) || whoCut) {
       b = newBubble(role, s, false, who); S.cur[role] = b;
-      if (role === 'user') pickAck();
       // あなたが話している最中にAIが話し始めたら、まず音を止めて様子を見る（相づちなら聞こえないまま消す）
       if (role === 'ai' && userTalking()) { b.gate = true; S.vol.gate = 0; applyVol(); }
     }
@@ -314,20 +312,6 @@
     obj.event_id = obj.event_id || ('c' + (++S.seq) + '_' + Date.now().toString(36));
     S.dc.send(JSON.stringify(obj));
     return obj.event_id;
-  }
-  // AIが返答の最初に入れる「受け止めの一言」を5パターンからランダムに選び、裏方メモで伝える
-  var ACKS = [
-    'A（相づち）: 「なるほど。」「はい、ありがとうございます。」のような一言',
-    'B（キーワードのくり返し）: 相手が言ったキーワードだけを短くくり返す一言（例: 「月に150件ほどなんですね。」）',
-    'C（肯定）: 「いいですね！」「それは良い考えですね。」のような一言',
-    'D（共感・ねぎらい）: 「それは大変ですね。」「手間がかかっていますね。」のような一言',
-    'E（感謝・理解）: 「よく分かりました。」「イメージがつかめました、ありがとうございます。」のような一言'
-  ];
-  function pickAck() {
-    if (listenOnly() || !S.ready || S.ackSent) return;
-    var i; do { i = Math.floor(Math.random() * ACKS.length); } while (i === S.lastAck);
-    S.lastAck = i; S.ackSent = true;
-    think('（裏方メモ・読み上げない）相手が答え終えたら、返答の最初の一言はパターン' + ACKS[i] + 'にしてください。その一言に続けて、次の質問を1つしてください。');
   }
   function think(content) { return send({ type: 'session.thinking.append', delegation_id: null, content: String(content).slice(0, 700) }); }
   function say(content, delegationId) { if (listenOnly()) return null; return send({ type: 'session.commentary.append', delegation_id: delegationId || null, content: String(content).slice(0, 700) }); }
@@ -831,7 +815,6 @@
     var b = newBubble('user', 0, true); b.text = v; paint(b); b.el.classList.remove('typing');
     S.cur.user = null; S.newUserChars += v.length; S.lastUserAt = Date.now() - 3000;
     // 聞き取り専用では、入力はメモとして資料に反映するだけ（AIは返答しない）
-    if (!listenOnly()) { pickAck(); }
     if (!listenOnly()) think('ユーザーがキーボードで次のように入力しました：「' + v + '」。これに声で自然に返答してください。');
     $('#txt').value = ''; $('#btnSend').disabled = true; persist();
   };
@@ -1299,5 +1282,5 @@
   async function begin() { if (await openContext()) { restore(); watchOtherJobs(); } }
   begin();
   // スタジオから使う: pane（表示の切り替え）・leave（枠を外す前）。ほかは動作確認用
-  window.__lh = { pane: setPane, leave: leave, S: S, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest };
+  window.__lh = { pane: setPane, leave: leave, S: S, event: onEvent, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest };
 })();
