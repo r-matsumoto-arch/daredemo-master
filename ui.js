@@ -159,11 +159,12 @@ function exportRows() {
 function safeURL(url) {
   return /^https:\/\/(?:docs|drive)\.google\.com\//.test(url || '') ? esc(url) : '';
 }
-// The hearing makes three documents, always shown in this order: 要件定義書 → 現在の業務フロー → システム説明 (two Google
-// slide decks, TBM template). Projects from before 2026-12-22 have one deck (slidesUrl); older ones none (HTML slides drawn here).
+// The hearing makes two documents: 要件定義書 and システム説明 (a Google slide deck, TBM template, with one page for the current
+// flow). Projects made 2026-12-22 to 12-29 have the current flow as a deck of its own (flowUrl); the oldest have no deck
+// (HTML slides drawn here).
 const DECKS = { asis: { link: 'flowUrl', kind: 'flow' }, deck: { link: 'slidesUrl', kind: 'slides' } };
 const hasDeck = (k = 'deck') => !!safeURL(p.hearing?.[DECKS[k].link]);
-const deckName = (k = 'deck') => (k === 'asis' ? '現在の業務フロー' : hasDeck('asis') ? 'システム説明' : 'スライド');
+const deckName = (k = 'deck') => (k === 'asis' ? '現在の業務フロー' : 'システム説明');
 // Only page images from Google's image host go into <img> (the page's CSP allows that host only).
 const shotURL = (u) => (/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.googleusercontent\.com\//i.test(String(u || '')) ? esc(u) : '');
 const deckKey = (k) => p.id + ' ' + (p.hearing?.[DECKS[k].link] || '');

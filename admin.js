@@ -22,7 +22,7 @@ const AI_GROUPS = [
     2,
     '資料作成',
     [
-      ['要件定義書と説明資料', '会話の全体から、3つの資料を作ります。推論は、会話を始める画面で選びます。', ['final_model']],
+      ['要件定義書と説明資料', '会話の全体から、2つの資料を作ります。推論は、会話を始める画面で選びます。', ['final_model']],
       ['画面を閉じたとき', '会話のあとに画面を閉じても、資料を自動で作ります。', ['auto_effort']],
       ['AIが混み合っているとき', '待つ時間を過ぎたら、順番待ちをやめて、すぐに作り始めます。', ['bg_queue_limit_sec', 'sync_effort']],
     ],
@@ -177,7 +177,7 @@ function storagePanel() {
   const origins = adminView.settings.frontend_origins || [];
   return `${checkNotes()}<section class="setGroup"><h3><span class="fi">${ic('hard-drive', 22)}</span>Google ドライブ</h3>
  ${storageRow('root_folder_id', '保存先のフォルダ', '全員の案件、会話、資料、依頼のファイルを、すべてこの中に保存します。', 'folder-open', adminView.rootUrl, c.root || 'フォルダを開く')}
- ${storageRow('template_id', 'スライドのテンプレート', '現在の業務フローとシステム説明は、このスライドの形で作ります。', 'presentation', adminView.templateUrl, c.template || 'テンプレートを開く')}</section>
+ ${storageRow('template_id', 'スライドのテンプレート', 'システム説明は、このスライドの形で作ります。', 'presentation', adminView.templateUrl, c.template || 'テンプレートを開く')}</section>
  ${
    origins.length
      ? `<section class="setGroup"><h3><span class="fi">${ic('monitor', 22)}</span>開発用</h3><div class="setRow place"><div><b>開発用のURL</b><p class="what">公開前の画面を、開発者のパソコンで試すためのURLです。ふだんの利用には要りません。</p></div><div class="placeNow"><span>${origins.map(esc).join('<br>')}</span>${isFixed('frontend_origins') ? '' : linkButton('dropOrigins', '外す')}</div></div></section>`

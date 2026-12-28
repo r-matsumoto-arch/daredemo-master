@@ -849,7 +849,7 @@
       return x && x.id && x.project === PID && !ids[x.id] && (x.bubbles || []).some(function (b) { return b.r === 'user'; });
     });
     var link = function (u, t) { u = safeUrl(u); return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + t + '</a>' : ''; };
-    var docLinks = function (it) { return link(it.docUrl, '要件定義書') + link(it.flowUrl, '現在の業務フロー') + link(it.slidesUrl, it.flowUrl ? 'システム説明' : 'スライド'); };
+    var docLinks = function (it) { return link(it.docUrl, '要件定義書') + link(it.flowUrl, '現在の業務フロー') + link(it.slidesUrl, 'システム説明'); };
     var modeName = { face: '対面', meet: 'Meet会議', demo: 'サンプル音声' };
     var row = function (it) {
       return '<li><small>' + esc(it.started) + '　発言' + esc(it.count) + '件　' + esc(modeName[it.mode] || '') + '　' + esc(it.state || '') + '</small><b>' + esc(it.title || 'タイトル未定') + '</b><div>' +
@@ -1031,11 +1031,11 @@
       if (S.ready && !listenOnly()) think('（裏方メモ・読み上げない）要件の整理が終わり、いま要件定義書とスライドを書き出しています。');
     }
     if (S.final) {
-      // 会話に記録するのは、3つともできてから。それまでは、できあがった順に開けるようにするだけ
+      // 会話に記録するのは、全部できてから。それまでは、できあがった順に開けるようにするだけ
       if (st.step === 'done') {
         ['docUrl', 'flowUrl', 'slidesUrl', 'pages'].forEach(function (k) { if (st[k]) S.final[k] = st[k]; });
         S.final.warnings = st.warnings || [];
-        if (oneDeck()) renderAll(S.final.spec, true);
+        if (st.flowUrl) { S.thumbs.flow = []; renderAll(S.final.spec, true); } // スライドが2つの会話
       }
       g.links = { docUrl: st.docUrl, flowUrl: g.flowTotal && g.flowDone === g.flowTotal ? st.flowUrl : '', slidesUrl: g.slideTotal && g.slideDone === g.slideTotal ? st.slidesUrl : '' };
       setLinks();
@@ -1075,8 +1075,8 @@
     var spec = S.final && S.final.spec;
     var title = st.title || (spec && (LH.clean(spec.project_name) || spec.project_title)) || '要件定義';
     if (!S.ready) setState('資料ができあがりました');
-    notifyDone('資料ができあがりました。「' + title + '」の要件定義書と2つのスライドを、画面の資料のタブから開けます。');
-    sysMsg('「' + title + '」の' + (oneDeck() ? '要件定義書とスライド' : '要件定義書・現在の業務フロー・システム説明') + 'ができました');
+    notifyDone('資料ができあがりました。「' + title + '」の要件定義書とシステム説明を、画面の資料のタブから開けます。');
+    sysMsg('「' + title + '」の要件定義書とシステム説明ができました');
     $('#toProto').hidden = false; store(key('lh_new'), null);
     if (!S.ready) showPane('docs');
     HOST.done(PID);
@@ -1131,8 +1131,8 @@
   function setLinks() {
     showLinks(S.gen.links || {}); showLinks(S.final || {}); showLink('#openLog', S.convUrl);
   }
-  // 2026年12月22日より前に作った資料は、スライドが1つ（現在の業務フローもその中）
-  function oneDeck() { return !!(S.final && S.final.slidesUrl && !S.final.flowUrl); }
+  // 2026年12月22日〜29日に作った資料だけは、現在の業務フローが別のスライドになっている（いまはシステム説明の中の1枚）
+  function twoDecks() { return !!(S.final && S.final.flowUrl); }
 
   // ---------------- 右ペインの描画 ----------------
   function renderStage() {
@@ -1166,13 +1166,12 @@
   }
 
   function renderAll(spec, isFinal) {
-    var one = oneDeck();
-    $('.seg [data-view="flow"]').hidden = one;
-    $('.seg [data-view="slides"] span').innerHTML = one ? 'スライド' : 'システム<wbr>説明';
-    if (one && S.view === 'flow') setView('slides');
+    var two = twoDecks();
+    $('.seg [data-view="flow"]').hidden = !two;
+    if (!two && S.view === 'flow') setView('slides');
     Preview.mount($('#doc'), Preview.docHTML(spec, { date: today(), final: isFinal }));
-    renderDeck('flow', one ? [] : LH.flowScenes(spec), isFinal);
-    renderDeck('slides', LH.scenes(spec, { flowDeck: !one }), isFinal);
+    renderDeck('flow', two ? LH.flowScenes(spec) : [], isFinal);
+    renderDeck('slides', LH.scenes(spec, { flowDeck: two }), isFinal);
     renderStage();
   }
   // name: flow（現在の業務フロー）/ slides（システム説明）
@@ -1211,7 +1210,7 @@
     img.src = url;
   }
   function emptyPreview() {
-    [['doc', '要件定義書の下書きが育っていきます'], ['flow', '現在の業務フローの下書きが描かれます'], ['slides', 'システム説明の下書きが描かれます']].forEach(function (x) {
+    [['doc', '要件定義書の下書きが育っていきます'], ['slides', 'システム説明の下書きが描かれます']].forEach(function (x) {
       $('#' + x[0]).innerHTML = '<div class="empty">会話が始まると、ここに' + x[1] + '。</div>';
     });
   }
@@ -1254,7 +1253,7 @@
   }
   async function showMade(id) {
     var w = $('#welcome'); w.hidden = true;
-    ['doc', 'flow', 'slides'].forEach(function (x) { $('#' + x).innerHTML = '<div class="empty">資料を読み込んでいます</div>'; });
+    ['doc', 'slides'].forEach(function (x) { $('#' + x).innerHTML = '<div class="empty">資料を読み込んでいます</div>'; });
     var wait = document.createElement('div'); wait.className = 'sys'; wait.innerHTML = '<span>会話を読み込んでいます</span>';
     msgs.insertBefore(wait, w);
     try { await openServer(id, true); wait.remove(); }

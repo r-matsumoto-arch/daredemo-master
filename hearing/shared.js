@@ -618,9 +618,9 @@ var LH = (function () {
     return list;
   }
 
-  // spec → システム全体のスライドのページ一覧
+  // spec → システム説明のスライドのページ一覧（現在の業務フローを図1枚で含む）
   // kind: cover / body / end。body は layout（std=リードあり / nolead）、chapter、title、lead、prims を持つ
-  // opt.flowDeck: 現状フローを別のスライド（flowScenes）に載せるとき。ここには載せない
+  // opt.flowDeck: 現在の業務フローを別のスライド（flowScenes）に載せていた頃の案件。ここには載せない
   function scenes(spec, opt) {
     spec = forSlides(spec);
     opt = opt || {};
@@ -630,8 +630,8 @@ var LH = (function () {
     var defs = [
       { key: 'summary', label: '要件の全体像', chapter: '01　概要', title: '要件の全体像', lead: clean(spec.one_liner), fn: pSummary },
       { key: 'issues', label: '現状の課題', chapter: '02　現状と課題', title: '現状の課題と業務への影響', lead: '', fn: pIssues },
-      { key: 'asis', label: '現状フロー', chapter: '02　現状と課題', title: '現状の業務フロー（As-Is）', lead: '', fn: function (s, t) { return pFlow(s.as_is_flow, t, 'asis'); } },
-      { key: 'tobe', label: 'あるべきフロー', chapter: '03　解決策', title: 'あるべき業務フロー（To-Be）', lead: '', fn: function (s, t) { return pFlow(s.to_be_flow, t, 'tobe'); } },
+      { key: 'asis', label: '現在の業務フロー', chapter: '02　現状と課題', title: '現状の業務フロー（As-Is）', lead: '', fn: function (s, t) { return pFlow(s.as_is_flow, t, 'asis'); } },
+      { key: 'tobe', label: '改善後の業務フロー', chapter: '03　解決策', title: 'あるべき業務フロー（To-Be）', lead: '', fn: function (s, t) { return pFlow(s.to_be_flow, t, 'tobe'); } },
       { key: 'system', label: 'システム構成', chapter: '03　解決策', title: 'システムの全体像', lead: '', fn: pSystem }
     ];
     if (opt.flowDeck) defs = defs.filter(function (d) { return d.key !== 'asis'; });
@@ -644,10 +644,10 @@ var LH = (function () {
     defs.push({ key: 'roadmap', label: 'ロードマップ', chapter: '05　効果と進め方', title: '導入の進め方', lead: '', fn: pRoadmap });
     defs.push({ key: 'next', label: '次のアクション', chapter: '05　効果と進め方', title: '未決事項と次のアクション', lead: '', fn: pNext });
     defs.forEach(function (d) { d.msg = msg[d.msgKey || d.key]; });
-    return deck(spec, opt.flowDeck ? 'システム説明' : '要件定義', defs);
+    return deck(spec, 'システム説明', defs);
   }
 
-  // spec → 現在の業務フローのスライドのページ一覧
+  // spec → 現在の業務フローのスライドのページ一覧（2026年12月22日〜29日に作った案件の表示用。いまは作らない）
   // 1枚目は業務の全体（as_is_flow）、2枚目からは段階ごとの詳しい流れ（as_is_details）。会話中の下書きは全体だけ
   function flowScenes(spec) {
     spec = forSlides(spec);
