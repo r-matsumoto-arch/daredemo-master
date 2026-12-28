@@ -1,9 +1,9 @@
 'use strict';
 const kinds = {
-  web: 'Webアプリ',
-  gas: 'Google Apps Script',
-  works: 'LINE WORKS Bot',
-  both: 'GAS ＋ LINE WORKS Bot',
+  auto: '自動判定',
+  gas: 'GASのみ',
+  pages: 'チーム内展開できる無料Webアプリ（GitHub Pages＋GAS）',
+  gcp: '全社展開できる有料Webアプリ（GCP）',
 };
 const activeVersion = () => (buildIndex < 0 ? p.builds.length - 1 : buildIndex);
 const plan = () => p.builds.at(-1)?.plan;
@@ -49,18 +49,25 @@ function lockedScreen(state = loginState, note = state === loginState ? loginNot
   <div class="loginForm">${actions}<p id="loginError" role="alert">${esc(line)}</p></div></div>
   <div class="card visual" inert aria-hidden="true"><h2 class="band">開発の流れ</h2>${flowList(false)}</div></section>`;
 }
-function autoTarget() {
-  let s = [p.title, p.brief, p.spec?.headline || '', ...(p.spec?.sections || [])].join('\n');
-  const gas = /\bGAS\b|Apps?\s*Script|アップスクリプト|ガスで/i.test(s);
-  const bot = /line[\s　_-]*works|ラインワークス/i.test(s) && /bot|ボット|通知|トーク|配信|送信|応答/i.test(s);
-  return gas && bot ? 'both' : bot ? 'works' : gas ? 'gas' : 'web';
+// Choices saved before 2026-12-28 (web, works, both) in today's terms.
+function withChoices(x) {
+  if (['works', 'both'].includes(x.target)) Object.assign(x, { target: 'gas', bot: 'on' });
+  if (!kinds[x.target]) x.target = 'auto';
+  return x;
 }
+// 作成するもの, and LINE WORKS Bot (p.bot: auto | on | off). 自動判定 greys out the slider.
 function targetChoice() {
-  return `<div class="targetChoice"><label for="target">作成するもの</label><select id="target">${Object.entries(
-    { auto: '自動判定', ...kinds },
-  )
+  const auto = !['on', 'off'].includes(p.bot);
+  return `<div class="targetChoice"><label for="target">作成するもの</label><select id="target">${Object.entries(kinds)
     .map(([key, v]) => `<option value="${key}" ${key === p.target ? 'selected' : ''}>${esc(v)}</option>`)
-    .join('')}</select></div>`;
+    .join('')}</select>
+ <div class="botChoice"><b>LINE WORKS Bot</b><span class="slide"><span>使わない</span><input type="checkbox" role="switch" id="bot" aria-label="LINE WORKS Botを使う" ${p.bot === 'on' ? 'checked' : ''} ${auto ? 'disabled' : ''}><span>使う</span></span></div>
+ <label class="botAuto"><input type="checkbox" id="botAuto" ${auto ? 'checked' : ''}>自動判定</label></div>`;
+}
+function botChanged() {
+  const auto = $('#botAuto').checked;
+  $('#bot').disabled = auto;
+  p.bot = auto ? 'auto' : $('#bot').checked ? 'on' : 'off';
 }
 // Claude is missing: admins go to the key tab, everyone else is told to ask an admin.
 function readySettings() {

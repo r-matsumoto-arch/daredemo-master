@@ -602,9 +602,73 @@ button.flowstep:hover b {
 .targetChoice {
   display: grid;
   gap: var(--s2);
-  max-width: 420px;
+  max-width: 520px;
   margin: 0 auto;
   font-weight: 600;
+}
+/* いちばん長い名前「チーム内展開できる…（GitHub Pages＋GAS）」が切れない大きさ */
+.targetChoice select {
+  padding-inline: var(--s2);
+  font-size: 14px;
+  font-weight: 400;
+  font-feature-settings: 'palt';
+}
+.botChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  min-height: var(--h);
+  margin-top: var(--s4);
+}
+/* 使う・使わないの切り替え: 横に長い丸い溝を、白い丸が左右に動く */
+.slide {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.slide input {
+  position: relative;
+  width: 56px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--gray-600);
+  appearance: none;
+  transition: background-color var(--t);
+}
+.slide input::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--white);
+  transition: transform var(--t);
+}
+.slide input:checked {
+  background: var(--primary);
+}
+.slide input:checked::before {
+  transform: translateX(26px);
+}
+.slide:has(input:disabled) {
+  color: var(--gray-400);
+}
+.slide input:disabled {
+  background: var(--gray-200);
+  cursor: default;
+}
+.botAuto {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  justify-self: end;
+  min-height: 32px;
+  font-weight: 400;
+  cursor: pointer;
 }
 .tasks {
   display: grid;
@@ -1120,6 +1184,11 @@ dialog.wide {
   border-radius: var(--r);
   background: var(--white);
   text-align: center;
+}
+.pendingcard p {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-line;
 }
 .pendingcard .mark {
   width: 48px;

@@ -92,13 +92,15 @@ const TEAM_OPTIONS = [
   'その他',
 ];
 const TEAM_STATUSES = ['未対応', '対応中', '回答済み'];
-const KEYISH = /(?:sk-|ya29\.|AIza)[\w.-]{18,}/;
+// Names in generated code such as task-list-… are not keys: a bare sk- counts only at the start of a word.
+const KEYISH = /(?:(?:^|[^A-Za-z0-9]|\\[nrt])sk-|sk-(?:ant|proj)-|ya29\.|AIza)[\w.-]{18,}/;
 const newProject = () => ({
   id: '',
   rev: 0,
   title: '新しいプロジェクト',
   step: 1,
   target: 'auto',
+  bot: 'auto',
   approved: 0,
   done: [],
   advice: [],
@@ -117,6 +119,7 @@ const newProject = () => ({
 let p = newProject(),
   view = 'flow',
   busy = '',
+  busyNote = '',
   phoneView = 'chat',
   dirty = false,
   saving = Promise.resolve(),
@@ -250,6 +253,17 @@ async function reconcile(current) {
   if (p === current) adopt(server);
   else current.rev = server.rev;
 }
+// Each save sends the whole project (4 MB at most) and the code is the largest part: when it gets heavy, the
+// oldest versions keep their screen and give up their code. The latest five keep both.
+function lighten(project) {
+  const bytes = (x) => new Blob([JSON.stringify(x) || '']).size;
+  let total = bytes(project);
+  for (const b of project.builds.slice(0, -5)) {
+    if (total < 2500000) return;
+    total -= bytes(b.plan);
+    delete b.plan;
+  }
+}
 // force: also save an empty new project, and send even when nothing changed (brings the revision
 // up to date before calls that check it: task.run, team.submit).
 async function save(force = false) {
@@ -304,7 +318,7 @@ async function save(force = false) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Jobs run on the server: task.work runs it now while this screen is open, the 1-minute trigger otherwise.
-async function waitJob(jobId, rev) {
+async function waitJob(jobId, rev, { at = Date.now(), kind = '' } = {}) {
   const start = Date.now();
   let kick = null;
   const work = () => {
@@ -328,7 +342,15 @@ async function waitJob(jobId, rev) {
       if (rev != null && p.rev !== rev) throw Error('作成中に内容が変わりました。再試行してください。');
       return s.result;
     }
-    if (Date.now() - start > 900000) throw Error('処理時間の上限を超えました。');
+    // A prototype takes minutes, sometimes in several runs: show that it goes on instead of looking stuck.
+    if (busy && ['kit', 'rework'].includes(kind)) {
+      const note = `5〜12分ほどかかります（${Math.floor((Date.now() - at) / 60000)}分経過）\n画面を閉じても続きます`;
+      if (note !== busyNote) {
+        busyNote = note;
+        drawBusy();
+      }
+    }
+    if (Date.now() - start > 3600000) throw Error('処理時間の上限を超えました。');
     // Waiting for its turn, or for a second try: ask again instead of leaving it to the trigger.
     if (s.status === 'queued' && !kick) work();
   }
@@ -337,8 +359,8 @@ async function job(kind, extra = {}) {
   await save(true);
   const { job: id } = await call('task.run', { id: p.id, kind, rev: p.rev, extra });
   if (['kit', 'rework'].includes(kind))
-    putLocal('job.' + p.id, JSON.stringify({ job: id, kind, rev: p.rev, version: extra.version }));
-  return waitJob(id, p.rev);
+    putLocal('job.' + p.id, JSON.stringify({ job: id, kind, rev: p.rev, version: extra.version, at: Date.now() }));
+  return waitJob(id, p.rev, { kind });
 }
 function msg(role, text, method = '入力', at = p.step) {
   p.messages.push({ role, text: String(text), method, time: Date.now(), stage: at });

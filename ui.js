@@ -460,7 +460,7 @@ function drawBusy() {
   let x = document.createElement('div');
   x.id = 'pending';
   x.setAttribute('role', 'status');
-  x.innerHTML = `<div class="pendingcard">${mark()}<b>${esc(busy)}</b><span class="progress"></span></div>`;
+  x.innerHTML = `<div class="pendingcard">${mark()}<b>${esc(busy)}</b>${busyNote ? `<p>${esc(busyNote)}</p>` : ''}<span class="progress"></span></div>`;
   document.body.append(x);
 }
 // Text boxes start at one line (CSS min-height) and grow with their text. Browsers without field-sizing: here.
@@ -474,6 +474,7 @@ const growAll = (el) => $$('textarea', el).forEach(grow);
 async function run(label, fn) {
   if (busy) return;
   busy = label;
+  busyNote = '';
   drawBusy();
   try {
     await fn();
@@ -636,7 +637,7 @@ async function openProject(id, wantBuild = false, fetched = null) {
   }
   const { project: data, request, decks: known } = (await (fetched || takeAhead(id))) || {};
   if (!data) throw Error('案件が見つかりません。');
-  p = { ...newProject(), ...data, ai: true };
+  p = withChoices({ ...newProject(), ...data, ai: true });
   savedShape = shape(data);
   for (const k of Object.keys(DECKS))
     if (known?.[DECKS[k].kind]?.left > 60000 && hasDeck(k) && !deckOf(k).state) takePages((decks[deckKey(k)] = { thumbs: [], at: Date.now() }), known[DECKS[k].kind]);
@@ -657,9 +658,9 @@ async function openProject(id, wantBuild = false, fetched = null) {
   } catch {}
   if (!old || !['kit', 'rework'].includes(old.kind) || old.rev !== p.rev || !old.job) putLocal('job.' + id, '');
   else {
-    await run('確認しています', async () => {
+    await run(old.kind === 'kit' ? '試作品をつくっています' : '修正しています', async () => {
       try {
-        const r = await waitJob(old.job, old.rev);
+        const r = await waitJob(old.job, old.rev, old);
         installResult(old.kind, r, { request: p.pendingRequest || '', version: old.version });
         delete p.pendingRequest;
         await save();
@@ -686,7 +687,7 @@ async function act(command) {
     i = Number(key),
     value = ($('#chat')?.value ?? inputCache).trim();
   try {
-    if (a === 'send' && /(?:sk-|ya29\.|AIza)[\w.-]{18,}/.test(value))
+    if (a === 'send' && KEYISH.test(value))
       throw Error('入力からキーらしき文字列を取り除いてください。');
     if (uploading && ['begin', 'new', 'history', 'hearing'].includes(a)) throw Error('資料を読み込んでいます。');
     if (talk.live && endsTalk.includes(a)) {
@@ -1117,14 +1118,14 @@ document.addEventListener('change', async (e) => {
       if (dirty) await save();
       const prev = p;
       try {
-        p = {
+        p = withChoices({
           ...newProject(),
           ...outgoing(d),
           id: '',
           rev: 0,
           ai: true,
           delivered: false,
-        };
+        });
         delete p.sample;
         delete p.pendingRequest;
         delete p.updatedAt;

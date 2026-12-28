@@ -18,7 +18,7 @@ async function studioActions(a, i) {
       return $('#fbFile').click();
     case 'acceptMock':
       if (activeVersion() !== p.builds.length - 1) throw Error('最新の版を選んでください。');
-      if (!plan()) p.builds.at(-1).plan = await job('manual', { target: autoTarget() });
+      if (!plan()) p.builds.at(-1).plan = await job('manual', {});
       if (inputCache.trim()) throw Error('入力中の修正を送信してください。');
       if (p.approved !== p.builds.length) p.done = plan().steps.map(() => false);
       p.approved = p.builds.length;
@@ -187,6 +187,10 @@ document.addEventListener('change', async (e) => {
   const f = e.target;
   if (f.id === 'target') {
     p.target = f.value;
+    delaySave();
+  }
+  if (f.id === 'bot' || f.id === 'botAuto') {
+    botChanged();
     delaySave();
   }
   if (f.id === 'fbFile') {

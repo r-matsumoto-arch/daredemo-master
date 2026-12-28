@@ -27,18 +27,20 @@ function artifacts() {
     'artifacts',
   );
 }
-function workLinks(target) {
-  if (target === 'web') return '';
-  const apps = target === 'gas' || target === 'both' || plan()?.files.some((f) => f.name.endsWith('.gs'));
+function workLinks({ target, bot, files }) {
   const list = [
-    ...(target === 'gas' || target === 'both'
-      ? [['スプレッドシート', 'https://docs.google.com/spreadsheets/']]
+    ...(files.some((f) => f.name.endsWith('.gs'))
+      ? [
+          ['スプレッドシート', 'https://docs.google.com/spreadsheets/'],
+          ['Apps Script', 'https://script.google.com/home'],
+        ]
       : []),
-    ...(apps ? [['Apps Script', 'https://script.google.com/home']] : []),
-    ...(target === 'works' || target === 'both'
+    ...(target === 'pages' ? [['GitHub', 'https://github.com/']] : []),
+    ...(bot || ['works', 'both'].includes(target)
       ? [['LINE WORKS Developers', 'https://developers.worksmobile.com/jp/']]
       : []),
   ];
+  if (!list.length) return '';
   return `<div class="guideLinks">${list.map(([title, url]) => `<a href="${url}" rel="noreferrer" target="_blank">${title} ${ic('external-link', 13)}</a>`).join('')}</div>`;
 }
 function stepGuide() {
@@ -51,7 +53,7 @@ function stepGuide() {
  <div class="guideHead"><h2>作業手順書</h2>
  <div class="actions"><span>${completed} / ${total}</span>${button('planZip', '手順書とコードを保存', 'download', 'text')}</div>
  <progress value="${completed}" max="${total}"></progress></div>
- <details class="guideLead"><summary>${ic('chevron-right', 16)}試作品でできること</summary>${proseHTML(b.changes)}</details>${artifactList(b)}${workLinks(manual.target)}
+ <details class="guideLead"><summary>${ic('chevron-right', 16)}試作品でできること</summary>${proseHTML(b.changes)}</details>${artifactList(b)}${workLinks(manual)}
  <div class="stepList">${manual.steps
    .map((s, i) => {
      const ix = manual.files.findIndex((f) => s.file === f.name);
@@ -175,7 +177,7 @@ function installBatch(out, extra) {
   if (!extra.request) b.basis = p.hearing?.updatedAt || 0;
   else b.basis = currentBuild()?.basis || 0;
   p.builds.push(b);
-  p.target = b.plan.target;
+  lighten(p);
   p.done = [];
   p.approved = 0;
   p.advice = [];
@@ -191,13 +193,15 @@ async function createBatch(request = '') {
   if (!request && !hasHearing()) return await openHearing();
   // Prototypes are made by Claude on the server (no key, no prototype).
   if (!readyForAI()) return readySettings();
+  // A revision keeps what the shown version was built as; the first build uses the choices on screen.
+  const made = request && currentBuild()?.plan;
   const extra = {
-    target: request ? currentBuild()?.plan?.target || p.target : p.target,
+    target: made ? made.target : p.target,
+    bot: made ? made.bot : { on: true, off: false }[p.bot],
     request,
     version: activeVersion(),
     focus: DECKS[view] ? deckName(view) + ' ' + slideInView() + 'ページ' : view,
   };
-  if (!kinds[extra.target]) extra.target = autoTarget();
   await run(
     request ? '修正しています' : '試作品をつくっています',
     async () => {
