@@ -205,10 +205,13 @@ main[data-pane='docs'] {
   margin-top: var(--s1);
 }
 .opts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s3) var(--s5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s4);
   align-items: end;
+}
+.opts > :not(.check) {
+  flex: 1 1 130px;
 }
 .opts label {
   display: grid;
@@ -338,6 +341,62 @@ main[data-pane='docs'] {
 }
 .txt input {
   flex: 1;
+}
+/* 添付した資料 */
+.row.file .bubble {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.row.file .bubble svg {
+  flex: none;
+  margin-top: 5px;
+}
+.row.file .bubble span {
+  min-width: 0;
+}
+.row.file .bubble small {
+  display: block;
+}
+.chat.hover {
+  outline: 2px solid var(--primary);
+  outline-offset: var(--s2);
+  border-radius: var(--r);
+}
+.addfile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin-top: var(--s4);
+}
+.addfile form {
+  display: flex;
+  flex: 1 1 260px;
+  gap: var(--s2);
+  min-width: 0;
+}
+.addfile input {
+  flex: 1;
+  min-width: 0;
+}
+.filelist:not(:empty) {
+  margin-top: var(--s3);
+}
+.filelist li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.filelist li svg {
+  flex: none;
+}
+.filelist li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .btn.send {
   width: var(--h);

@@ -262,6 +262,46 @@ function lighten(project) {
     delete b.plan;
   }
 }
+const maxFiles = () => Number(config.limits?.files) || 8;
+const maxBytes = () => Number(config.limits?.fileBytes) || 10485760;
+const MATERIAL = /\.(?:pdf|docx|xlsx|pptx|txt|md|json|log|csv|tsv)$/i; // as DM_KINDS in gas/Materials.js
+// One material, a File or a Google Drive address: read on the server and put in the project's list.
+async function readMaterial(x) {
+  const id = p.id;
+  const room = () => {
+    if (p.files.length >= maxFiles()) throw Error('登録は' + maxFiles() + '件までです。');
+  };
+  room();
+  let r;
+  if (typeof x === 'string') r = await call('materials.drive', { id, url: x });
+  else {
+    if (!MATERIAL.test(x.name)) throw Error('未対応の形式です。PDF・Office・CSV・TXTを選んでください。');
+    if (x.size > maxBytes()) throw Error('1ファイル' + Math.round(maxBytes() / 1048576) + ' MBまでです。');
+    const data = await fileTo64(x);
+    r = await call('materials.upload', { id, name: x.name, mime: x.type || '', data });
+  }
+  if (p.id !== id) throw Error('別の案件に移ったため、追加できませんでした。');
+  room();
+  p.files.push(r.file);
+  return r.file;
+}
+// Several materials. The first goes alone (it may make the project's folder), the rest at the same time.
+// One that cannot be read does not stop the others; each(i, {file} or {error}) reports them one by one.
+async function readMaterials(items, each) {
+  const added = [];
+  const one = async (x, i) => {
+    try {
+      const file = await readMaterial(x);
+      added.push(file);
+      each(i, { file });
+    } catch (e) {
+      each(i, { error: e.message });
+    }
+  };
+  if (items.length) await one(items[0], 0);
+  await Promise.all(items.slice(1).map((x, i) => one(x, i + 1)));
+  return added;
+}
 // force: also save an empty new project, and send even when nothing changed (brings the revision
 // up to date before calls that check it: task.run, team.submit).
 async function save(force = false) {

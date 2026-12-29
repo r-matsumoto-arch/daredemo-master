@@ -625,8 +625,6 @@ async function act(command) {
   }
 }
 
-const maxFiles = () => Number(config.limits?.files) || 8;
-const maxBytes = () => Number(config.limits?.fileBytes) || 10485760;
 async function addMaterial(fn) {
   if (!config.authenticated || page || viewedStage() !== 1 || busy || uploading) return false;
   uploading = true;
@@ -656,15 +654,16 @@ function takeFiles(files) {
   return addMaterial(async () => {
     let n = 0;
     for (const f of files) {
-      if (p.files.length >= maxFiles()) throw Error('登録は' + maxFiles() + '件までです。');
-      if (f.size > maxBytes()) throw Error('1ファイル' + Math.round(maxBytes() / 1048576) + ' MBまでです。');
-      const data = await fileTo64(f);
-      const r = await call('materials.upload', { id: p.id, name: f.name, mime: f.type || '', data });
-      p.files.push(r.file);
+      await readMaterial(f);
       n++;
     }
     return n;
   });
+}
+// Stage 01's list, when it is on screen while the conversation adds or removes a material.
+function paintMaterials() {
+  const list = $('#attachments');
+  if (list) list.innerHTML = filesUI();
 }
 async function takeDrive() {
   const box = $('#driveUrl');
@@ -673,10 +672,8 @@ async function takeDrive() {
     box?.focus();
     throw Error('Google ドライブのURLを入れてください。');
   }
-  if (p.files.length >= maxFiles()) throw Error('登録は' + maxFiles() + '件までです。');
   const ok = await addMaterial(async () => {
-    const r = await call('materials.drive', { id: p.id, url });
-    p.files.push(r.file);
+    await readMaterial(url);
     return 1;
   });
   if (!ok && $('#driveUrl')) $('#driveUrl').value = url;
