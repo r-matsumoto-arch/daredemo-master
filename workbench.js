@@ -234,7 +234,7 @@ function askTeam() {
  <h3 class="rqLead">仕上げたいところ</h3>
  <div class="rqOptions">${TEAM_OPTIONS.map((s, i) => `<label>${ic(OPTION_ICONS[i] || 'ellipsis', 24)}<input type="checkbox" value="${i}"><span>${esc(s)}</span></label>`).join('')}</div>
  <label class="field">ご希望<textarea id="wishes" rows="1" maxlength="3000" placeholder="例　営業部の5人で共有し、他人の案件は編集不可"></textarea></label>
- <p id="surveyError" role="alert"></p><div class="actions">${button('close', '戻る', 'arrow-left')}${button('submitRequest', '送信', 'arrow-up', 'primary')}</div></div>`,
+ ${p.files.length ? `<p class="rqFiles">${ic('paperclip', 18)}添付した資料　${p.files.length}件も一緒に送ります</p>` : ''}<p id="surveyError" role="alert"></p><div class="actions">${button('close', '戻る', 'arrow-left')}${button('submitRequest', '送信', 'arrow-up', 'primary')}</div></div>`,
     'survey',
   );
 }

@@ -1502,6 +1502,12 @@ td {
 .requestForm .actions {
   margin-top: var(--s5);
 }
+.rqFiles {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
 
 /* 設定の小窓: 上にタブ、下に保存。まん中だけが動く。タブを切り替えても大きさは変わらない */
 dialog.connections {

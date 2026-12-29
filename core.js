@@ -264,7 +264,7 @@ function lighten(project) {
 }
 const maxFiles = () => Number(config.limits?.files) || 8;
 const maxBytes = () => Number(config.limits?.fileBytes) || 10485760;
-const MATERIAL = /\.(?:pdf|docx|xlsx|pptx|txt|md|json|log|csv|tsv)$/i; // as DM_KINDS in gas/Materials.js
+const MATERIAL = /\.(?:pdf|docx|xlsx|pptx|txt|md|json|log|csv|tsv|png|jpe?g|webp|gif)$/i; // as DM_KINDS in gas/Materials.js
 // One material, a File or a Google Drive address: read on the server and put in the project's list.
 async function readMaterial(x) {
   const id = p.id;
@@ -275,7 +275,7 @@ async function readMaterial(x) {
   let r;
   if (typeof x === 'string') r = await call('materials.drive', { id, url: x });
   else {
-    if (!MATERIAL.test(x.name)) throw Error('未対応の形式です。PDF・Office・CSV・TXTを選んでください。');
+    if (!MATERIAL.test(x.name)) throw Error('未対応の形式です。PDF・Office・画像・CSV・TXTを選んでください。');
     if (x.size > maxBytes()) throw Error('1ファイル' + Math.round(maxBytes() / 1048576) + ' MBまでです。');
     const data = await fileTo64(x);
     r = await call('materials.upload', { id, name: x.name, mime: x.type || '', data });
@@ -284,6 +284,16 @@ async function readMaterial(x) {
   room();
   p.files.push(r.file);
   return r.file;
+}
+// A picture on the clipboard (a screenshot): files named by the time. Cells copied from a sheet also carry a
+// picture of themselves; with text beside it, the text is what is wanted.
+function pastedFiles(e) {
+  const d = e.clipboardData;
+  if (!d?.files?.length || Array.from(d.types).includes('text/plain')) return [];
+  const at = new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+  return Array.from(d.files, (f, i) =>
+    /^image\.\w+$/i.test(f.name) ? new File([f], '画像_' + at + (i ? '_' + (i + 1) : '') + f.name.slice(5), { type: f.type }) : f,
+  );
 }
 // Several materials. The first goes alone (it may make the project's folder), the rest at the same time.
 // One that cannot be read does not stop the others; each(i, {file} or {error}) reports them one by one.

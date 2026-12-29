@@ -136,7 +136,7 @@
     return b;
   }
   function paint(b) {
-    if (b.file) b.el.innerHTML = ICON_FILE + '<span>' + Preview.esc(b.file) + (b.wait ? '<small>読み込んでいます</small>' : '') + '</span>';
+    if (b.file) b.el.innerHTML = (b.thumb ? '' : ICON_FILE) + '<span>' + (b.thumb ? '<img alt="" src="' + b.thumb + '">' : '') + Preview.esc(b.file) + (b.wait ? '<small>読み込んでいます</small>' : '') + '</span>';
     else b.el.innerHTML = Preview.esc(b.text.replace(/^\s+/, ''));
     scrollDown();
   }
@@ -1000,9 +1000,11 @@
     var talk = !!S.convId, rows = [], bad = [], got = [];
     if (talk) {
       $('#fileBox').hidden = true;
-      rows = S.adding.map(function (name) {
+      rows = S.adding.map(function (name, i) {
         var b = newBubble('user', 0, true);
-        asFile(b, name); b.wait = true; paint(b); b.el.classList.remove('typing');
+        asFile(b, name); b.wait = true;
+        // 画像は、この画面を開いている間だけ小さく見せる（記録には名前だけが残る）
+        if (/^image\//.test(items[i].type || '')) b.thumb = URL.createObjectURL(items[i]); paint(b); b.el.classList.remove('typing');
         return b;
       });
       tailWelcome(); scrollDown(true);
@@ -1028,7 +1030,7 @@
     else if (S.final) { if (!S.paused) offerRemake(); } // 一時停止中は、「終了」で作り直す
     else if (!S.draftBusy) runDraft();
   }
-  function dropBubble(b) { b.row.remove(); S.bubbles = S.bubbles.filter(function (x) { return x !== b; }); }
+  function dropBubble(b) { if (b.thumb) URL.revokeObjectURL(b.thumb); b.row.remove(); S.bubbles = S.bubbles.filter(function (x) { return x !== b; }); }
   function paintFiles() {
     // 更新の前から開いたままのスタジオには、添付の窓口がない: ボタンだけ隠し、会話はそのまま使えるようにする
     if (!HOST.attach) { $('#btnFiles').hidden = $('#btnAttach').hidden = true; return; }
@@ -1068,6 +1070,11 @@
   document.addEventListener('dragover', function (e) { if (hasFiles(e)) { e.preventDefault(); hover(true); } });
   document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) hover(false); });
   document.addEventListener('drop', function (e) { if (!hasFiles(e)) return; e.preventDefault(); hover(false); attach(e.dataTransfer.files); });
+  // コピーした画像（画面の切り取りなど）は、貼り付けでも添付できる
+  document.addEventListener('paste', function (e) {
+    var files = HOST.pasted ? HOST.pasted(e) : [];
+    if (files.length) { e.preventDefault(); attach(files); }
+  });
 
   // 02 ヒアリング＝会話、03 資料作成＝資料。PCでは両方が並び（開いている方を広くする）、スマホでは切り替わる。
   // 切り替えはスタジオのヘッダーから（setPane）。この画面から動かしたとき（showPane）は、ヘッダーに伝える
@@ -1384,6 +1391,9 @@
   function showLinks(f) { showLink('#openDoc', f.docUrl); showLink('#openFlow', f.flowUrl); showLink('#openSlides', f.slidesUrl); }
   function setLinks() {
     showLinks(S.gen.links || {}); showLinks(S.final || {}); showLink('#openLog', S.convUrl);
+    // 工程4で章が変わると、案件の要件定義書は新しく書いたものに替わる。同じ回の資料なら、それを開く
+    var h = CTX.hearing || {};
+    if (S.final && h.slidesUrl && h.slidesUrl === S.final.slidesUrl) showLink('#openDoc', h.docUrl);
   }
   // 2026年12月22日〜29日に作った資料だけは、現在の業務フローが別のスライドになっている（いまはシステム説明の中の1枚）
   function twoDecks() { return !!(S.final && S.final.flowUrl); }

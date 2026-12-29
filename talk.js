@@ -108,6 +108,7 @@ window.Studio = Object.freeze({
   },
   // Materials added from the conversation join stage 01's list: every later AI call of the hearing reads them
   // there. items: File objects or Google Drive addresses. Resolves once the project is saved.
+  pasted: (e) => pastedFiles(e),
   files: (id) => (id === p.id ? p.files.map((f) => String(f.name)) : []),
   async attach(id, items, each) {
     if (id !== p.id) throw Error('案件を開き直してください。');

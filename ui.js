@@ -800,6 +800,12 @@ document.addEventListener('drop', (e) => {
   $('#composer')?.classList.remove('hover');
   if (!dialog.open && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files);
 });
+document.addEventListener('paste', (e) => {
+  const files = dialog.open || viewedStage() !== 1 || page ? [] : pastedFiles(e);
+  if (!files.length) return;
+  e.preventDefault();
+  takeFiles(files);
+});
 window.addEventListener('beforeunload', (e) => {
   if (dirty || talk.live) {
     e.preventDefault();
