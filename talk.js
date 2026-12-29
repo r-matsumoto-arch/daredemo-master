@@ -15,7 +15,8 @@ function talkFrame() {
   const f = document.createElement('iframe');
   f.title = 'ヒアリング';
   f.allow = 'microphone; display-capture; autoplay';
-  f.src = 'hearing/?p=' + encodeURIComponent(p.id) + (talkConv ? '&c=' + encodeURIComponent(talkConv) : '');
+  const v = window.APP_CONFIG?.HEARING; // set by tools/build.mjs
+  f.src = 'hearing/?' + (v ? 'v=' + v + '&' : '') + 'p=' + encodeURIComponent(p.id) + (talkConv ? '&c=' + encodeURIComponent(talkConv) : '');
   talkConv = '';
   talk = { id: p.id, frame: f, pane, live: false, making: false };
   $('#talk').replaceChildren(f);
