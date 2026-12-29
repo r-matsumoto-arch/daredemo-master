@@ -1,5 +1,5 @@
 'use strict';
-// Settings dialog: admins only (its three tabs are in admin.js). Other users never see it.
+// Settings dialog: admins only (its tabs are in admin.js). Other users never see it.
 const KEY_MISSING = 'AIのキーが未設定です。管理者に連絡してください。';
 const linkButton = (key, label, icon = '', style = 'outline') =>
   `<button type="button" class="btn ${style}" data-link="${esc(key)}">${icon ? ic(icon, 16) : ''}${esc(label)}</button>`;
@@ -46,7 +46,7 @@ document.addEventListener('click', async (e) => {
   const body = $('.modalbody', dialog);
   if (!body || body.getAttribute('aria-busy') === 'true') return;
   const parts = $$('.linkTabs, .modalbody, .modalfoot', dialog);
-  const wait = /^(?:save|drop|move)/.test(el.dataset.link);
+  const wait = /^(?:save|drop|move|checkAuto)/.test(el.dataset.link);
   if (wait) {
     body.setAttribute('aria-busy', 'true');
     parts.forEach((x) => (x.inert = true));

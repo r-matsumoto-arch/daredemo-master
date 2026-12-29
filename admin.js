@@ -1,9 +1,14 @@
 'use strict';
-// Admins only: the settings dialog (API keys, AI, 保存先) and the 管理者 card of 管理画面.
+// Admins only: the settings dialog (API keys, AI, 自動作成, 保存先) and the 管理者 card of 管理画面.
 // Key values are sent once to the server and never read back (only "登録済み" and the last 4 characters).
-const adminTabs = { keys: ['APIキー', 'key-round'], ai: ['AI', 'sparkles'], storage: ['保存先', 'hard-drive'] };
-const keyNames = { openai: 'OpenAI', anthropic: 'Claude' };
-const KEY_USES = { openai: 'ヒアリングと資料作成', anthropic: '試作・修正とAIへの相談' };
+const adminTabs = {
+  keys: ['APIキー', 'key-round'],
+  ai: ['AI', 'sparkles'],
+  auto: ['自動作成', 'wand-sparkles'],
+  storage: ['保存先', 'hard-drive'],
+};
+const keyNames = { openai: 'OpenAI', anthropic: 'Claude', github: 'GitHubのトークン' };
+const KEY_USES = { openai: 'ヒアリングと資料作成', anthropic: 'システムの作成・修正とチャット', github: 'GitHub Pagesでの公開' };
 const EFFORT_NAMES = { none: 'なし', minimal: '最小', low: '低', medium: '標準', high: '高', xhigh: '最高', max: '最大' };
 const LABELS = { model: 'モデル', effort: '推論', voice: '声', wait: '待つ時間' };
 const WAITS = [60, 120, 180, 300, 600, 900, 1800];
@@ -29,10 +34,10 @@ const AI_GROUPS = [
   ],
   [
     3,
-    '試作・修正',
+    'システム作成・修正',
     [
-      ['試作・修正', '試作品と手順を作り、要望に合わせて直します。', ['build_model', 'build_effort']],
-      ['AIに相談', '手順の途中で困ったときの質問に答えます。', ['help_model', 'help_effort']],
+      ['作成と修正', 'コードと画面を作り、要望に合わせて直します。', ['build_model', 'build_effort']],
+      ['チャットの返事', '質問に答え、直す内容を整理します。', ['help_model', 'help_effort']],
     ],
   ],
 ];
@@ -65,15 +70,30 @@ function takeKeys(keys) {
 
 // ---------------------------------------------------------------- APIキー
 
+// One key: the field, 登録 or 変更, 削除. The value itself is never shown again.
+function keyLine(id, label) {
+  const s = adminView.keys?.[id] || {};
+  return `<div class="keyLine"><div class="keyField ${s.set ? 'set' : ''}">${ic(s.set ? 'circle-check' : 'key-round', 20)}<input id="key-${id}" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" maxlength="8192" aria-label="${esc(label)}" placeholder="${s.set ? '登録済み　••••••••••••' + esc(s.last4 || '') : '未登録'}"></div>${linkButton('saveKey:' + id, s.set ? '変更' : '登録', '', s.set ? 'outline' : 'primary')}${s.set ? linkButton('removeKey:' + id, '削除') : ''}</div>
+ ${s.updatedAt ? `<small>${esc(when(s.updatedAt))}　${esc(s.updatedBy || '')}</small>` : ''}`;
+}
 function keysPanel() {
-  return Object.entries(keyNames)
-    .map(([id, label]) => {
-      const s = adminView.keys?.[id] || {};
-      return `<section class="setGroup keyRow"><h3>${esc(label)}</h3><p class="what">${KEY_USES[id]}に使います。</p>
- <div class="keyLine"><div class="keyField ${s.set ? 'set' : ''}">${ic(s.set ? 'circle-check' : 'key-round', 20)}<input id="key-${id}" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" maxlength="8192" aria-label="${esc(label)}のAPIキー" placeholder="${s.set ? '登録済み　••••••••••••' + esc(s.last4 || '') : '未登録'}"></div>${linkButton('saveKey:' + id, s.set ? '変更' : '登録', '', s.set ? 'outline' : 'primary')}${s.set ? linkButton('removeKey:' + id, '削除') : ''}</div>
- ${s.updatedAt ? `<small>${esc(when(s.updatedAt))}　${esc(s.updatedBy || '')}</small>` : ''}</section>`;
-    })
+  return ['openai', 'anthropic']
+    .map((id) => `<section class="setGroup keyRow"><h3>${esc(keyNames[id])}</h3><p class="what">${KEY_USES[id]}に使います。</p>${keyLine(id, keyNames[id] + 'のAPIキー')}</section>`)
     .join('');
+}
+
+// ---------------------------------------------------------------- 自動作成（スプレッドシート・GAS・GitHub Pages）
+
+function autoPanel() {
+  const ready = !!adminView.auto,
+    repo = adminView.settings.github_repo || '';
+  return `<section class="setGroup"><h3><span class="fi make">${ic('table-2', 22)}</span>スプレッドシートとGAS</h3>
+ <div class="setRow place"><div><b>${ready ? '使えます' : '準備がまだです'}</b><p class="what">作ったシステムを、担当者のドライブに自動で置きます。${ready ? '' : '<br>Google Cloudのプロジェクトをつなぎ、Apps Script APIをオンにすると使えます。'}</p></div>
+ <div class="placeNow">${ready ? '' : `<a class="btn outline" target="_blank" rel="noopener noreferrer" href="https://script.google.com/home/usersettings"><span>Apps Script API</span>${ic('external-link', 14)}</a>${linkButton('checkAuto', '確かめる', '', 'primary')}`}</div></div></section>
+ <section class="setGroup keyRow"><h3><span class="fi make">${ic('app-window', 22)}</span>GitHub Pages</h3>
+ <p class="what">画面だけを、公開のページに置きます。データとプログラムは置きません。</p>
+ <label class="field" for="repo">リポジトリ<input id="repo" maxlength="140" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="組織名/リポジトリ名" value="${esc(repo)}"></label>
+ <label class="field" for="key-github">トークン</label>${keyLine('github', 'GitHubのトークン')}</section>`;
 }
 
 // ---------------------------------------------------------------- AI
@@ -188,7 +208,7 @@ function storagePanel() {
 // ---------------------------------------------------------------- 表示と保存
 
 const panelHTML = () =>
-  !adminView ? '<p class="help" role="status">読み込んでいます</p>' : linkPage === 'keys' ? keysPanel() : linkPage === 'ai' ? aiPanel() : storagePanel();
+  !adminView ? '<p class="help" role="status">読み込んでいます</p>' : ({ keys: keysPanel, ai: aiPanel, auto: autoPanel, storage: storagePanel })[linkPage]();
 // focus: the setting whose select keeps the keyboard.
 function drawPanel(focus = '') {
   const box = $('.linkPanel', dialog);
@@ -198,7 +218,7 @@ function drawPanel(focus = '') {
   if (focus) $(`[data-setting="${focus}"]`, box)?.focus({ preventScroll: true });
 }
 // Something is being typed: the panel is not drawn again under the reader's hands.
-const panelInUse = () => $$('.linkPanel input', dialog).some((x) => x.value || x === document.activeElement) || $('.linkPanel select:focus', dialog);
+const panelInUse = () => $$('.linkPanel input', dialog).some((x) => x.value !== x.defaultValue || x === document.activeElement) || $('.linkPanel select:focus', dialog);
 // The dialog opens with what is known; the server is asked behind it.
 async function refreshAdmin(tab) {
   const draw = () => {
@@ -210,7 +230,7 @@ async function refreshAdmin(tab) {
   }
   if (tab === 'storage') {
     const r = await call('admin.check');
-    if (r?.check) adminView.check = r.check;
+    takeCheck(r);
     draw();
   }
   // New models of the providers: looked for once a day.
@@ -221,11 +241,20 @@ async function refreshAdmin(tab) {
     draw();
   }
 }
-const adminCommands = ['saveKey', 'removeKey', 'dropKey', 'saveAI', 'defaultsAI', 'edit', 'savePlace', 'resetPlace', 'movePlace', 'dropOrigins'];
+function takeCheck(r) {
+  if (r?.check) adminView.check = r.check;
+  if (r && 'auto' in r) config.auto = adminView.auto = !!r.auto;
+}
+const adminCommands = ['checkAuto', 'saveKey', 'removeKey', 'dropKey', 'saveAI', 'defaultsAI', 'edit', 'savePlace', 'resetPlace', 'movePlace', 'dropOrigins'];
 const saveSettings = async (settings) => takeView(await call('admin.settings.set', { settings }));
+const tabOfKey = (id) => (id === 'github' ? 'auto' : 'keys');
 let nextPlace = '';
 async function adminLink(cmd, arg) {
   if (!config.admin) throw Error('管理者のみ利用できます。');
+  if (cmd === 'checkAuto') {
+    takeCheck(await call('admin.check'));
+    settings('auto', adminView.auto ? '使えるようになりました。' : 'まだ使えません。');
+  }
   if (cmd === 'saveKey') {
     const node = $('#key-' + arg);
     const key = node.value.trim();
@@ -233,21 +262,27 @@ async function adminLink(cmd, arg) {
       node.focus();
       throw Error(keyNames[arg] + 'の新しいキーを入力してください。');
     }
-    const r = await call('admin.keys.set', { name: arg, key });
+    const repo = $('#repo')?.value.trim();
+    if (arg === 'github' && !repo) {
+      $('#repo').focus();
+      throw Error('リポジトリを入力してください。');
+    }
+    const r = await call('admin.keys.set', { name: arg, key, ...(arg === 'github' ? { repo } : {}) });
     node.value = '';
     if (r.choices && adminView) adminView.choices = r.choices;
+    if (r.settings && adminView) adminView.settings = r.settings;
     takeKeys(r.keys);
-    settings('keys', r.missing?.length ? '登録しました。このキーで使えないモデル　' + r.missing.join('、') : '登録しました。');
+    settings(tabOfKey(arg), r.missing?.length ? '登録しました。このキーで使えないモデル　' + r.missing.join('、') : '登録しました。');
   }
   if (cmd === 'removeKey')
     pop(
-      keyNames[arg] + 'のキーを削除しますか？',
-      `<p>登録し直すまで、${KEY_USES[arg]}を使えなくなります。</p><div class="rightend">${linkButton('tab:keys', 'キャンセル')}${linkButton('dropKey:' + arg, '削除', '', 'primary')}</div>${linkFooter}`,
+      keyNames[arg] + (arg === 'github' ? '' : 'のキー') + 'を削除しますか？',
+      `<p>登録し直すまで、${KEY_USES[arg]}を使えなくなります。</p><div class="rightend">${linkButton('tab:' + tabOfKey(arg), 'キャンセル')}${linkButton('dropKey:' + arg, '削除', '', 'primary')}</div>${linkFooter}`,
       'settings',
     );
   if (cmd === 'dropKey') {
     takeKeys((await call('admin.keys.delete', { name: arg })).keys);
-    settings('keys', '削除しました。');
+    settings(tabOfKey(arg), '削除しました。');
   }
   if (cmd === 'defaultsAI') {
     draft = Object.fromEntries(aiKeys().filter((k) => !isFixed(k)).map((k) => [k, adminView.defaults[k]]));

@@ -1,79 +1,193 @@
 'use strict';
-function panelIntro() {
-  return `<h2 class="revisionTitle">${STEPS[3]}</h2>
- ${hearingNewer() && activeVersion() === p.builds.length - 1 ? '<div class="note"><span>ヒアリングが更新されました</span>' + button('build', '作り直す', 'refresh-cw', 'outline') + '</div>' : ''}
- <div class="chatlog" id="log" role="log"></div>
- <div class="lower">${readyForAI() ? '' : '<div class="modelRow">' + button('enableClaude', 'Claudeを設定', 'settings-2', 'outline') + '</div>'}
- ${compose('例　今日が期限の案件を先頭にして赤く表示')}
- <div class="actions footrow"><div class="row">${button('importFeedback', '改善点を読み込む', 'upload')}${button('artifacts', '手順書・コード', 'files')}</div>${go('acceptMock', 'これで完了')}</div></div>`;
+// Left side of stages 04–06: the chat in which a system is made and changed, and the request to the AI team.
+// ---------------------------------------------------------------- 04 チャット
+
+// What is going on, in the chat itself. The right side can be used meanwhile.
+const WORK_TEXT = {
+  chat: () => '考えています',
+  kit: () => 'システムを作成しています',
+  rework: () => '直しています',
+  deploy: () => {
+    const parts = plan()?.target === 'pages' ? 'スプレッドシート・GAS・画面' : 'スプレッドシートとGAS';
+    return p.system?.v ? parts + 'を更新しています' : parts + 'を作成しています';
+  },
+};
+function workNote() {
+  const min = Math.floor((Date.now() - working.at) / 60000);
+  const past = min ? `（${min}分経過）` : '';
+  if (working.kind === 'kit') return `5〜12分ほどかかります${past}\n画面を閉じても続きます`;
+  if (working.kind === 'rework') return `数分かかります${past}\n画面を閉じても続きます`;
+  return working.kind === 'deploy' ? '1分ほどかかります' : '';
 }
-function artifactList(b) {
-  return `<div class="attachmentList">${(b?.plan?.files || []).map((f, i) => `<div>${ic('code-xml', 17)}<b>${esc(f.name)}</b>${button('inspectCode:' + i, '開く', '', 'text')}${tool('getCode:' + i, 'download', 'このコードを保存')}</div>`).join('')}</div>`;
+const aiName = () => `<div class="by">${mark()}ダレデモマスター</div>`;
+function workBubble() {
+  return `<div class="msg working-now">${aiName()}<div class="bubble wait" role="status"><b>${WORK_TEXT[working.kind]()}</b><span id="workNote">${esc(workNote())}</span><span class="progress"></span></div></div>`;
 }
-function artifacts() {
-  const b = currentBuild();
-  pop(
-    '手順書・コード',
-    `<div class="actionMenu">
- ${
-   b.plan
-     ? `<h3>作業手順書</h3><p>全${esc(b.plan.steps.length)}手順</p>
- ${artifactList(b)}<ol class="miniGuide">${b.plan.steps.map((s) => `<li><strong>${esc(s.title)}</strong>${proseHTML(s.action)}<small>確認　${esc(s.check)}</small></li>`).join('')}</ol>`
-     : ''
- }
- <hr><div class="exports">${exportRows()}</div><div class="fileRow">${button('appDownload', 'HTMLを保存', 'download', 'outline')}</div>${googleLinks()}
- ${activeVersion() === p.builds.length - 1 && b.plan ? button('planZip', '手順書とコードを保存', 'download', 'primary') : ''}
- </div>`,
-    'artifacts',
-  );
+// What did not finish, with the one button that goes on from there.
+function troubleBubble({ text, action, label }) {
+  return `<div class="msg">${aiName()}<div class="bubble trouble" role="alert"><p>${esc(text)}</p>${action ? button(action, label, '', 'outline') : ''}</div></div>`;
 }
-function workLinks({ target, bot, files }) {
+// Text of one message. Those saved before 2026-12-22 start with a version number (v1　…), which the screen no longer shows.
+const plainText = (s) => String(s || '').replace(/^v\d+　/, '');
+const madeByAI = (m) => m.role !== 'user' && (m.v || m.method === '開発');
+// The things that were made, as links: each opens on the right.
+function madeLinks() {
+  const link = (action, label, icon) => `<button type="button" class="madeLink" data-action="${action}">${ic(icon, 18)}<span>${label}</span></button>`;
+  const out = [];
+  if (real()) {
+    if (p.system?.sheetUrl) out.push(link('show:sheet', 'スプレッドシート', 'table-2'));
+    if (p.system?.webUrl) out.push(link('show:app', '画面', 'app-window'));
+  } else out.push(link('show:app', '画面のイメージ', 'app-window'));
+  (plan()?.files || []).forEach((f, i) => out.push(link('openCode:' + i, esc(f.name), 'code-xml')));
+  return `<div class="madeLinks">${out.join('')}</div>`;
+}
+// The report on the newest version: what was made, what is still open, and the steps until it is in use.
+function reportHTML(m) {
+  const todos = p.builds.at(-1).todos || [];
+  return `${m ? `<div class="msg report" id="report">${aiName()}<div class="bubble">${proseHTML(plainText(m.text))}${madeLinks()}</div>` : `<div class="msg report" id="report">${aiName()}<div class="bubble">${madeLinks()}</div>`}
+ ${todos.length ? `<details class="openPoints"><summary>${ic('chevron-right', 16)}確かめておくこと　${todos.length}件</summary><ul>${todos.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+ ${p.system?.note && deployed() ? `<p class="note">${esc(p.system.note)}</p>` : ''}</div>${stepsHTML()}`;
+}
+// The step that is open: the one the reader opened, otherwise the first one that is not done.
+let stepOpen = null;
+const stepNow = () => (plan()?.steps || []).findIndex((_, i) => !p.done[i]);
+function stepButton(file) {
+  if (file === 'sheet') return p.system?.sheetUrl ? button('show:sheet', 'スプレッドシートを開く', 'table-2', 'outline') : '';
+  if (file === 'app') return p.system?.webUrl ? button('show:app', '画面を開く', 'app-window', 'outline') : '';
+  const i = plan().files.findIndex((f) => f.name === file);
+  return i < 0 ? '' : button('openCode:' + i, esc(file) + 'を開く', 'code-xml', 'outline');
+}
+function stepsHTML() {
+  const steps = plan()?.steps || [];
+  // Nothing to open yet: the steps come with the real thing.
+  if (!steps.length || (real() && !p.system?.v)) return '';
+  const now = stepNow(),
+    done = steps.filter((_, i) => p.done[i]).length,
+    open = stepOpen ?? now;
+  return `<section class="guide" id="guide" aria-label="使い始める手順">
+ <div class="guideHead"><h2>${real() ? '使い始める手順' : isGcp() ? '依頼までの手順' : '作業手順'}</h2><b>${done} / ${steps.length}</b><progress value="${done}" max="${steps.length}"></progress></div>${workLinks()}
+ <div class="stepList">${steps
+   .map(
+     (s, i) => `<article class="guideStep card ${p.done[i] ? 'ok' : i === now ? 'next' : ''}">
+  <details data-step="${i}" ${i === open ? 'open' : ''}><summary><span class="stepCircle">${p.done[i] ? ic('check', 16) : two(i + 1)}</span><b>${esc(s.title)}</b>${ic('chevron-right', 15)}</summary>
+  <div class="stepBody">${proseHTML(s.action)}<div class="stepTools">${stepButton(s.file)}</div>
+  <small>確認</small>${proseHTML(s.check)}
+  <label class="doneLine"><input type="checkbox" data-done="${i}" ${p.done[i] ? 'checked' : ''}>確認済み</label></div></details></article>`,
+   )
+   .join('')}</div>${now < 0 ? readyHTML() : ''}</section>`;
+}
+// Every step is done. A system of one's own goes into use as it is; one for GCP is handed to the AI team.
+function readyHTML() {
+  return isGcp()
+    ? `<div class="inUse"><p class="callout">AIチームに公開を頼めます</p>${delivered() ? '' : button('survey', 'AIチームに依頼' + ic('arrow-right', 18), '', 'primary go')}</div>`
+    : `<div class="inUse"><p class="callout">実際の業務で使ってみましょう</p><p>直したいことは、<wbr>いつでもこのチャットに書けます。</p></div>`;
+}
+const isGcp = () => plan()?.target === 'gcp';
+// Places outside that a step may need.
+function workLinks() {
+  const { target, bot, files, auto } = plan();
   const list = [
-    ...(files.some((f) => f.name.endsWith('.gs'))
+    ...(!auto && files.some((f) => f.name.endsWith('.gs'))
       ? [
           ['スプレッドシート', 'https://docs.google.com/spreadsheets/'],
           ['Apps Script', 'https://script.google.com/home'],
         ]
       : []),
-    ...(target === 'pages' ? [['GitHub', 'https://github.com/']] : []),
-    ...(bot || ['works', 'both'].includes(target)
-      ? [['LINE WORKS Developers', 'https://developers.worksmobile.com/jp/']]
-      : []),
+    ...(!auto && target === 'pages' ? [['GitHub', 'https://github.com/']] : []),
+    ...(bot || ['works', 'both'].includes(target) ? [['LINE WORKS Developers', 'https://developers.worksmobile.com/jp/']] : []),
   ];
-  if (!list.length) return '';
-  return `<div class="guideLinks">${list.map(([title, url]) => `<a href="${url}" rel="noreferrer" target="_blank">${title} ${ic('external-link', 13)}</a>`).join('')}</div>`;
+  return list.length
+    ? `<div class="guideLinks">${list.map(([title, url]) => `<a href="${url}" rel="noreferrer" target="_blank">${title} ${ic('external-link', 13)}</a>`).join('')}</div>`
+    : '';
 }
-function stepGuide() {
-  const b = p.builds.at(-1),
-    manual = plan(),
-    completed = p.done.filter(Boolean).length,
-    total = manual.steps.length,
-    current = p.done.findIndex((v) => !v);
-  return `<div class="scroll guide" id="guide">
- <div class="guideHead"><h2>作業手順書</h2>
- <div class="actions"><span>${completed} / ${total}</span>${button('planZip', '手順書とコードを保存', 'download', 'text')}</div>
- <progress value="${completed}" max="${total}"></progress></div>
- <details class="guideLead"><summary>${ic('chevron-right', 16)}試作品でできること</summary>${proseHTML(b.changes)}</details>${artifactList(b)}${workLinks(manual)}
- <div class="stepList">${manual.steps
-   .map((s, i) => {
-     const ix = manual.files.findIndex((f) => s.file === f.name);
-     return `<article class="guideStep card ${p.done[i] ? 'ok' : i === current ? 'next' : ''}">
-  <details ${i === current ? 'open' : ''}><summary><span class="stepCircle">${p.done[i] ? ic('check', 16) : two(i + 1)}</span><b>${esc(s.title)}</b>${ic('chevron-right', 15)}</summary>
-  <div class="stepBody">${proseHTML(s.action)}
-  <small>確認</small>${proseHTML(s.check)}<div class="stepTools">
-  ${ix >= 0 ? button('inspectCode:' + ix, esc(s.file), 'code-xml', 'text') : ''}
-  ${button('ask:' + i, 'AIに相談', 'messages-square', 'text')}</div>
-  <label class="doneLine"><input type="checkbox" data-done="${i}" ${p.done[i] ? 'checked' : ''} ${delivered() ? 'disabled' : ''}>確認済み</label></div></details></article>`;
-   })
-   .join('')}</div>
- <div id="handOff">${
-   delivered()
-     ? receiptBlock()
-     : `<h3>${stepIcon(5)}仕上げの依頼</h3>${ticket.status === 'withdrawn' ? '<p>取り戻しました。</p>' : ''}
- ${completed === total ? '<p class="callout">手順がすべて終わりました</p>' : '<p>すべての手順を確認済みにすると、<wbr>AIチームに依頼できます。</p>'}
- ${button('survey', 'AIチームに依頼' + ic('arrow-right', 18), '', 'primary go', completed === total ? '' : 'disabled')}`
- }</div>
- </div><div class="actions guideFoot">${delivered() ? button('receipt', '依頼状況', 'file-text', 'text') : button('backMock', '修正に戻る', 'arrow-left', 'text')}${button('ask:' + Math.max(0, current), 'AIに相談', 'messages-square', 'outline')}</div>`;
+// What the chat ends with: work in progress, something that did not finish, or the next thing that can be done.
+function chatEnd() {
+  if (working) return workBubble();
+  if (trouble) return troubleBubble(trouble);
+  if (p.pendingRequest) return troubleBubble({ text: '修正が終わっていません。', action: 'retry', label: 'もう一度' });
+  if (real() && !deployed()) return troubleBubble({ text: 'スプレッドシートとGASは、まだ作成していません。', action: 'retry', label: '作成する' });
+  if (!real() && !isGcp()) return troubleBubble({ text: '以前の形のものです。作り直すと、スプレッドシートとGASが自動でできます。', action: 'renew', label: '作り直す' });
+  return '';
+}
+function chatHTML() {
+  const list = p.messages.filter((m) => m.stage === MAIN_STEPS);
+  const last = list.findLastIndex(madeByAI);
+  const bubble = (m) =>
+    m.role === 'user'
+      ? `<div class="msg user"><div class="bubble">${esc(plainText(m.text))}</div></div>`
+      : `<div class="msg">${aiName()}<div class="bubble">${proseHTML(plainText(m.text))}</div></div>`;
+  return (last < 0 && p.builds.length ? reportHTML(null) : '') + list.map((m, i) => (i === last && p.builds.length ? reportHTML(m) : bubble(m))).join('') + chatEnd();
+}
+// Draws the chat again and keeps the place. to: 'end' (something was said), 'report' (a new version is there).
+function drawChat(to = '') {
+  const box = $('#log');
+  if (!box) return;
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 110;
+  const top = box.scrollTop;
+  box.innerHTML = p.builds.length ? chatHTML() : chatEnd();
+  const send = $('.editor .send');
+  if (send) send.disabled = !!working;
+  box.scrollTop = to === 'end' || (!to && near && working) ? box.scrollHeight : top;
+  if (to === 'report' && $('#report')) box.scrollTop = $('#report').offsetTop - box.offsetTop;
+  stepLine();
+}
+// The steps are above or below what is on screen: a thin line says where one is, and leads there.
+function stepLine() {
+  const line = $('#stepLine'),
+    box = $('#log'),
+    guide = $('#guide');
+  if (!line || !box) return;
+  const now = stepNow();
+  const seen = guide && guide.getBoundingClientRect().bottom > box.getBoundingClientRect().top + 40 && guide.getBoundingClientRect().top < box.getBoundingClientRect().bottom - 40;
+  line.hidden = !guide || now < 0 || seen;
+  if (!line.hidden) line.innerHTML = `<b>手順　${now + 1} / ${plan().steps.length}</b><span>${esc(plan().steps[now].title)}</span>${ic('arrow-right', 16)}`;
+}
+function toSteps(smooth = true) {
+  const box = $('#log'),
+    at = $('.guideStep.next', box) || $('.inUse', box) || $('#guide');
+  if (at) box.scrollTo({ top: box.scrollTop + at.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: smooth ? 'smooth' : 'auto' });
+}
+document.addEventListener('scroll', (e) => e.target.id === 'log' && stepLine(), true);
+document.addEventListener(
+  'toggle',
+  (e) => {
+    const i = e.target.dataset?.step;
+    if (i == null || !e.target.isConnected) return;
+    if (e.target.open) stepOpen = +i;
+    else if (stepOpen === +i || (stepOpen === null && +i === stepNow())) stepOpen = -1;
+  },
+  true,
+);
+// 04 with nothing made yet: what to make, and the button.
+function buildStart() {
+  if (working) return `<div class="chatlog" id="log" role="log"></div>`;
+  return `<div class="scroll section buildStart"><div class="card"><p class="callout">要件がまとまりました</p><h2>${esc(p.spec?.headline || p.title)}</h2>
+ ${targetChoice()}${trouble ? `<p role="alert">${esc(trouble.text)}</p>` : ''}<div class="introGo">${go('build', trouble ? 'もう一度作成' : 'システムを作成')}</div></div></div>
+ <div class="actions lower">${button('hearing', 'ヒアリングに戻る', 'arrow-left')}</div>`;
+}
+function chatPanel() {
+  return `${hearingNewer() && !working ? '<div class="note"><span>ヒアリングが更新されました</span>' + button('rebuildAsk', '作り直す', 'refresh-cw', 'outline') + '</div>' : ''}
+ <button type="button" class="stepLine" id="stepLine" data-action="toSteps" hidden></button>
+ <div class="chatlog" id="log" role="log"></div>
+ <div class="lower">${readyForAI() ? '' : '<div class="modelRow">' + button('enableClaude', 'Claudeを設定', 'settings-2', 'outline') + '</div>'}
+ ${compose('直したいことや質問（例　今日が期限の案件を赤く）')}</div>`;
+}
+
+// ---------------------------------------------------------------- 05・06 仕上げの依頼（任意）
+
+function requestPanel() {
+  if (delivered()) return receiptPanel();
+  return `<div class="scroll section prereq"><div class="hero"><h2 class="stagetitle">${stepIcon(4)}05　${STEPS[4]}<small class="optional">任意</small></h2></div>
+ <div class="card start">${ticket.status === 'withdrawn' ? '<p>依頼を取り戻しました。</p>' : ''}<p class="lead">${isGcp() ? '全社への公開は、<wbr>AIチームが進めます。' : 'このまま業務で使えるなら、<wbr>依頼は要りません。'}</p>
+ <ul class="canAsk">${OPTION_SHORT.slice(0, -1)
+   .map((s, i) => `<li>${ic(OPTION_ICONS[i], 26)}<span>${esc(s)}</span></li>`)
+   .join('')}</ul>
+ <div class="introGo">${button('survey', 'AIチームに依頼' + ic('arrow-right', 18), '', 'primary go')}</div></div></div>${backToChat()}`;
+}
+const backToChat = () => `<div class="actions lower">${button('stage:4', `04 ${STEPS[3]}に戻る`, 'arrow-left')}</div>`;
+function receiptPanel() {
+  return `<div class="scroll section prereq"><div class="hero"><h2 class="stagetitle">${stepIcon(5)}06　${STEPS[5]}</h2></div>
+ ${receiptBlock()}<p class="after">1週間以内に、AIチームから連絡します。<br>待つ間も、チャットで直しながら使えます。</p></div>${backToChat()}`;
 }
 function receiptBlock() {
   const ok = ticket.status === 'sent';
@@ -81,25 +195,6 @@ function receiptBlock() {
  <small>受付番号　${esc(ticket.receipt)}</small>
  <p>${esc(ticket.progress || '確認中')}　${esc(new Date(ticket.at).toLocaleString('ja-JP'))}</p>
  ${button('undo', '取り戻す', 'arrow-left', 'outline')}</div>`;
-}
-function consultation(index, question = '') {
-  const s = plan().steps[index];
-  pop(
-    'AIに相談',
-    `<div class="advisor"><h3>${two(index + 1)}　${esc(s.title)}</h3>
- <div id="adviceLog">${(p.advice || [])
-   .filter((a) => a.index === index)
-   .map(
-     (a) =>
-       `<div class="user"><div class="bubble">${esc(a.question)}</div></div><div class="bubble">${proseHTML(a.reply)}</div>`,
-   )
-   .join('')}</div>
- <div class="editor"><textarea id="askText" rows="1" maxlength="4000" placeholder="どの操作で何が起きたか" aria-label="相談内容">${esc(question)}</textarea>${readyForAI() ? tool('question:' + index, 'arrow-up', '送信', 'primary send') : ''}</div>
- <p role="alert" id="adviceError"></p>${readyForAI() ? '' : `<div class="rightend">${button('enableClaude', 'Claudeを設定', 'settings-2', 'primary')}</div>`}</div>`,
-    'advisor',
-  );
-  $('#adviceLog').scrollTop = $('#adviceLog').scrollHeight;
-  $('#askText').focus();
 }
 // One icon per choice, in the order of TEAM_OPTIONS.
 const OPTION_ICONS = ['wand-sparkles', 'users', 'shield-check', 'cable', 'ellipsis'];
@@ -117,7 +212,7 @@ function askTeam() {
 }
 function offlineNotes(source, label) {
   const src = esc(guarded(source));
-  const artifact = label === '試作品' ? '試作品' : 'スライド';
+  const artifact = label === '画面のイメージ' ? '画面のイメージ' : 'スライド';
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta http-equiv="Content-Security-Policy" content="default-src 'none';frame-src 'self' data: blob:;script-src 'unsafe-inline';style-src 'unsafe-inline';font-src data:;img-src data: blob:;base-uri 'none';form-action 'none'">
  <title>${esc(p.title)}　${artifact}｜ダレデモマスター</title>
@@ -145,8 +240,8 @@ function offlineNotes(source, label) {
  <dialog id="feedback" aria-labelledby="noteTitle">
  <div class="actions"><h2 id="noteTitle"><label for="note">改善点を伝える</label></h2><button id="hide" aria-label="閉じる">×</button></div>
  <p>変えたいところと、希望する動きを記入してください。</p>
- <textarea id="note" autofocus maxlength="8000" rows="5" placeholder="${artifact==='試作品'?'例えば、今日が期限の案件を赤く表示してほしい。':'例えば、3枚目の見出しを短くしてほしい。'}"></textarea>
- <p>保存したファイルを作成者に渡すか、ダレデモマスターの「改善点を読み込む」から取り込みます。ここから自動送信はしません。</p>
+ <textarea id="note" autofocus maxlength="8000" rows="5" placeholder="${artifact==='画面のイメージ'?'例えば、今日が期限の案件を赤く表示してほしい。':'例えば、3枚目の見出しを短くしてほしい。'}"></textarea>
+ <p>保存したファイルを作成者に渡すか、ダレデモマスターのチャットに貼り付けます。ここから自動送信はしません。</p>
  <p id="msg" role="status"></p><div class="actions"><button id="copy">コピー</button><button id="dl">改善点を保存</button></div>
  </dialog>
  <script>
@@ -160,79 +255,13 @@ function offlineNotes(source, label) {
  byId('dl').onclick=()=>{const value=info();if(!value)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([value],{type:'text/plain;charset=utf-8'}));a.download='ダレデモマスター_改善点.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);m.textContent='改善点のファイルを作成しました'};<\/script></body></html>`;
 }
 
-// The HTML of the latest prototype and the slides, made here (slides.css lives on this page).
-// Sent with export plan / package and team.submit for the ZIP.
+// The picture of the screen (only where there is one) and the slides, made here (slides.css lives on this page).
+// Sent with export plan and team.submit for the ZIP.
 function bundleFields() {
+  const { html } = p.builds.at(-1);
   return {
     id: p.id,
-    app: offlineNotes(p.builds.at(-1).html, '試作品'),
+    ...(html ? { app: offlineNotes(html, '画面のイメージ') } : {}),
     slides: offlineNotes(slideExport(), 'スライド'),
   };
-}
-function installBatch(out, extra) {
-  p.spec = out.spec;
-  const b = out.build;
-  if (extra.request) msg('user', extra.request, '修正依頼', 4);
-  // basis: which hearing result this version was built from (a newer hearing offers a rebuild).
-  if (!extra.request) b.basis = p.hearing?.updatedAt || 0;
-  else b.basis = currentBuild()?.basis || 0;
-  p.builds.push(b);
-  lighten(p);
-  p.done = [];
-  p.approved = 0;
-  p.advice = [];
-  p.delivered = false;
-  p.checks.forEach((t) => (t.done = false));
-  assignTasks([...(out.spec.todos || []), ...b.todos]);
-  advance(4, 'app');
-  inputCache = '';
-  msg('ai', b.changes, '開発', 4);
-}
-async function createBatch(request = '') {
-  if (delivered()) throw Error('依頼を取り戻してから編集してください。');
-  if (!request && !hasHearing()) return await openHearing();
-  // Prototypes are made by Claude on the server (no key, no prototype).
-  if (!readyForAI()) return readySettings();
-  // A revision keeps what the shown version was built as; the first build uses the choices on screen.
-  const made = request && currentBuild()?.plan;
-  const extra = {
-    target: made ? made.target : p.target,
-    bot: made ? made.bot : { on: true, off: false }[p.bot],
-    request,
-    version: activeVersion(),
-    focus: DECKS[view] ? deckName(view) + ' ' + slideInView() + 'ページ' : view,
-  };
-  await run(
-    request ? '修正しています' : '試作品をつくっています',
-    async () => {
-      // The request text rides with the project (not the browser), so a reload can still finish it.
-      if (request) p.pendingRequest = request;
-      let result;
-      try {
-        result = await job(request ? 'rework' : 'kit', extra);
-      } catch (e) {
-        if (request) {
-          delete p.pendingRequest;
-          inputCache = request;
-          delaySave();
-          render();
-        }
-        throw e;
-      }
-      delete p.pendingRequest;
-      const before = structuredClone(p);
-      try {
-        installBatch(result, extra);
-        await save();
-      } catch (e) {
-        p = before;
-        inputCache = request;
-        dirty = false;
-        render();
-        throw e;
-      }
-      render();
-      if (matchMedia('(max-width:900px)').matches) switchPhone('panel');
-    },
-  );
 }

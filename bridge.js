@@ -5,7 +5,7 @@
 (function () {
   const CONNECT_MS = 15000;
   const DEFAULT_MS = 120000;
-  const TIMEOUTS = { 'task.work': 360000 };
+  const TIMEOUTS = { 'task.work': 360000, 'system.deploy': 360000 };
   // Changing calls that must not run twice: retried only when the server says nothing was run.
   const STRICT = new Set(['task.run', 'team.submit', 'projects.save']);
   // Read-only calls: also retried after a dropped connection.
@@ -16,6 +16,8 @@
     'projects.open',
     'slides.thumbs',
     'task.status',
+    'system.live',
+    'system.sync',
     'team.status',
     'team.inbox',
     'admin.keys',

@@ -238,6 +238,7 @@ main[data-pane='docs'] {
 /* 話す・入力する */
 .composer {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
   padding: var(--s4);
   border-radius: var(--r);
@@ -250,7 +251,10 @@ main[data-pane='docs'] {
 .ctrl {
   display: flex;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s2);
+}
+.ctrl .btn {
+  padding-inline: var(--s3);
 }
 .orb {
   display: grid;
@@ -280,6 +284,12 @@ main[data-pane='docs'] {
 .state b {
   display: block;
   font-size: 15px;
+}
+.show.on,
+.show.on:hover {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--white);
 }
 .mute .i-off {
   display: none;

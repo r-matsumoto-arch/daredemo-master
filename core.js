@@ -75,7 +75,7 @@ const CHAPTERS = [
 ];
 const checkList = [
   '利用者・管理者の範囲と権限を確認した',
-  'APIキーや個人情報が試作品に含まれていない',
+  'APIキーや個人情報が画面とコードに含まれていない',
   '必要な管理画面と外部連携の対応範囲を確認した',
   '通常時と例外時の動作を確認した',
   '事業部が受け入れ条件と未対応項目を確認した',
@@ -83,7 +83,7 @@ const checkList = [
 // Session: filled by the one init call at start-up (ui.js boot).
 let config = { authenticated: false, email: '', admin: false, openai: false, claude: false, limits: {} };
 // Fields the server keeps for itself; never sent back on save.
-const SERVER_FIELDS = ['hearing', 'request', 'folderId', 'folderUrl', 'owner', 'createdAt'];
+const SERVER_FIELDS = ['hearing', 'system', 'request', 'folderId', 'folderUrl', 'owner', 'createdAt'];
 const TEAM_OPTIONS = [
   'AIチームに細かいデザイン要件を伝えて、もっといい感じにしてほしい',
   '自分以外のメンバーも使えるアプリにしてほしい',
@@ -93,7 +93,7 @@ const TEAM_OPTIONS = [
 ];
 const TEAM_STATUSES = ['未対応', '対応中', '回答済み'];
 // Names in generated code such as task-list-… are not keys: a bare sk- counts only at the start of a word.
-const KEYISH = /(?:(?:^|[^A-Za-z0-9]|\\[nrt])sk-|sk-(?:ant|proj)-|ya29\.|AIza)[\w.-]{18,}/;
+const KEYISH = /(?:(?:^|[^A-Za-z0-9]|\\[nrt])sk-|sk-(?:ant|proj)-|ya29\.|AIza|github_pat_|ghp_)[\w.-]{18,}/;
 const newProject = () => ({
   id: '',
   rev: 0,
@@ -101,9 +101,7 @@ const newProject = () => ({
   step: 1,
   target: 'auto',
   bot: 'auto',
-  approved: 0,
   done: [],
-  advice: [],
   brief: '',
   files: [],
   messages: [],
@@ -119,7 +117,6 @@ const newProject = () => ({
 let p = newProject(),
   view = 'flow',
   busy = '',
-  busyNote = '',
   phoneView = 'chat',
   dirty = false,
   saving = Promise.resolve(),
@@ -131,7 +128,7 @@ let p = newProject(),
   savedShape = '',
   // The stage whose screen is shown when the user picks one in the header (0: the project's own stage).
   stageView = 0,
-  // A screen outside the seven stages: 'desk' (管理画面). Empty: the stages.
+  // A screen outside the stages: 'desk' (管理画面). Empty: the stages.
   page = '',
   // Page images of the hearing's Google slides, by project + slides URL. In memory only, for about 25 minutes.
   decks = {};
@@ -317,8 +314,20 @@ async function save(force = false) {
   return saving;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Another project was opened while a job was running: the waiting ends here, the job goes on at the server.
+const goneAway = () => Object.assign(Error('別の案件を開きました。'), { left: true });
+// The job of a project is remembered in this browser (its id only), so that the project can be closed and opened again.
+const keepJob = (project, note) => putLocal('job.' + project.id, note ? JSON.stringify(note) : '');
+function keptJob(project) {
+  try {
+    return JSON.parse(getLocal('job.' + project.id) || 'null');
+  } catch {
+    return null;
+  }
+}
 // Jobs run on the server: task.work runs it now while this screen is open, the 1-minute trigger otherwise.
-async function waitJob(jobId, rev, { at = Date.now(), kind = '' } = {}) {
+// tell: called at every look, to show how long it has been.
+async function waitJob(jobId, project, tell = () => {}) {
   const start = Date.now();
   let kick = null;
   const work = () => {
@@ -330,40 +339,44 @@ async function waitJob(jobId, rev, { at = Date.now(), kind = '' } = {}) {
   };
   work();
   for (;;) {
+    tell();
     const wait = sleep(Date.now() - start < 30000 ? 3000 : 5000);
     await (kick ? Promise.race([wait, kick]) : wait);
-    const s = await call('task.status', { job: jobId });
+    if (p !== project) throw goneAway();
+    let s;
+    try {
+      s = await call('task.status', { job: jobId });
+    } catch (e) {
+      if (e.code === 'NOTFOUND') keepJob(project, null);
+      throw e;
+    }
+    if (p !== project) throw goneAway();
     if (s.status === 'error') {
-      putLocal('job.' + p.id, '');
+      keepJob(project, null);
       throw Error(s.error || 'エラーが発生しました。もう一度お試しください。');
     }
     if (s.status === 'done') {
-      putLocal('job.' + p.id, '');
-      if (rev != null && p.rev !== rev) throw Error('作成中に内容が変わりました。再試行してください。');
+      keepJob(project, null);
       return s.result;
-    }
-    // A prototype takes minutes, sometimes in several runs: show that it goes on instead of looking stuck.
-    if (busy && ['kit', 'rework'].includes(kind)) {
-      const note = `5〜12分ほどかかります（${Math.floor((Date.now() - at) / 60000)}分経過）\n画面を閉じても続きます`;
-      if (note !== busyNote) {
-        busyNote = note;
-        drawBusy();
-      }
     }
     if (Date.now() - start > 3600000) throw Error('処理時間の上限を超えました。');
     // Waiting for its turn, or for a second try: ask again instead of leaving it to the trigger.
     if (s.status === 'queued' && !kick) work();
   }
 }
-async function job(kind, extra = {}) {
+// kind: kit (a new system), rework (the next version), chat (an answer).
+async function job(kind, extra, tell) {
+  const project = p;
   await save(true);
+  if (p !== project) throw goneAway();
   const { job: id } = await call('task.run', { id: p.id, kind, rev: p.rev, extra });
-  if (['kit', 'rework'].includes(kind))
-    putLocal('job.' + p.id, JSON.stringify({ job: id, kind, rev: p.rev, version: extra.version, at: Date.now() }));
-  return waitJob(id, p.rev, { kind });
+  keepJob(project, { job: id, kind, count: project.builds.length, heard: project.hearing?.updatedAt || 0, at: Date.now() });
+  if (p !== project) throw goneAway();
+  return waitJob(id, project, tell);
 }
-function msg(role, text, method = '入力', at = p.step) {
-  p.messages.push({ role, text: String(text), method, time: Date.now(), stage: at });
+// v: the version this message reports on.
+function msg(role, text, method = '入力', at = p.step, v = 0) {
+  p.messages.push({ role, text: String(text), method, time: Date.now(), stage: at, ...(v ? { v } : {}) });
 }
 const columns = () =>
   p.files

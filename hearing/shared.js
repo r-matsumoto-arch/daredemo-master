@@ -546,7 +546,7 @@ var LH = (function () {
     P.push(box({ x: BODY.x, y: y0, w: cw, h: hh, fill: PAL.navyL, text: '確認が必要なこと', size: 16, color: PAL.navy, bold: true, align: 'center', valign: 'middle' }));
     P.push(box({ x: x2, y: y0, w: cw, h: hh, fill: PAL.navy, text: '次のアクション', size: 16, color: PAL.white, bold: true, align: 'center', valign: 'middle' }));
     var by = y0 + hh + 10;
-    var na2 = bulletText(na, 6) || '・要件定義書をレビューする\n・未決事項を関係者に確認する\n・小さな範囲から試作する', oq2 = bulletText(oq, 6) || '（特になし）';
+    var na2 = bulletText(na, 6) || '・要件定義書をレビューする\n・未決事項を関係者に確認する\n・小さな範囲から使い始める', oq2 = bulletText(oq, 6) || '（特になし）';
     var need = Math.max(linesFor(na2, 15, (cw - 30.4) * 0.95), linesFor(oq2, 15, (cw - 30.4) * 0.95)) * 15 * LINE + 30;
     var bh = Math.max(170, Math.min(BODY.bottom - by - 6, need));
     P.push(box({ x: BODY.x, y: by, w: cw, h: bh, fill: PAL.card }));

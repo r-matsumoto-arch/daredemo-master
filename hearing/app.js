@@ -433,6 +433,8 @@
       };
       input.getAudioTracks().forEach(function (t) { pc.addTrack(t, input); });
       startMeter();
+      // 画面を見せるための口は、つなぐときに用意しておく（あとから足すと、つなぎ直しになる）。映像は、画面を選ぶまで送らない
+      S.video = canShow() ? pc.addTransceiver('video', { direction: 'sendonly' }) : null;
       var dc = pc.createDataChannel('oai-events');
       S.dc = dc;
       dc.onmessage = function (m) { try { onEvent(JSON.parse(m.data)); } catch (e) { console.warn(e); } };
@@ -441,7 +443,7 @@
       var offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await waitIce(pc);
-      var r = await api('live.create', { sdp: pc.localDescription.sdp, mode: S.mode, history: resume ? historyForResume() : [] }, { timeout: 45000 });
+      var r = await api('live.create', { sdp: pc.localDescription.sdp, mode: S.mode, screen: !!S.video, history: resume ? historyForResume() : [] }, { timeout: 45000 });
       S.sessionId = r.sessionId;
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
       $('#welcome') && ($('#welcome').hidden = true);
@@ -456,12 +458,59 @@
     }
   }
 
+  // ---------------- 画面を見せる（会議の聞き取りのときは、AIが話さないので使わない） ----------------
+  // 見せているのは、ボタンを押してから止めるまでの間だけ。録画も保存もしない。資料に残るのは、会話で声に出たことだけ
+  function canShow() { return S.mode === 'face' && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia); }
+  function instruct(content) { return send({ type: 'session.instructions.append', delegation_id: null, content: content }); }
+  function dropShow() {
+    if (S.show) { S.show.onended = null; S.show.stop(); S.show = null; }
+    paintShow();
+  }
+  function paintShow() {
+    var btn = $('#btnShow'), on = !!S.show;
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    $('#showLabel').textContent = on ? '共有を止める' : '画面を見せる';
+  }
+  async function startShow() {
+    var v = S.video, btn = $('#btnShow');
+    if (!v || !S.ready || S.show) return;
+    btn.disabled = true;
+    try {
+      var st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 5 } }, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+      var track = st.getVideoTracks()[0];
+      if (v !== S.video) { track.stop(); return; } // 選んでいる間に会話が終わった
+      track.contentHint = 'detail'; // なめらかさより、文字の読みやすさ
+      track.onended = function () { if (S.show === track) stopShow(); };
+      S.show = track;
+      await v.sender.replaceTrack(track);
+      if (S.show !== track) return;
+      if (track.readyState === 'ended') { stopShow(); return; }
+      instruct('相手が画面の共有を始めました。これから届く映像は、相手のPCの画面です。見えたことのうち要件に関わることを短く声に出して確かめてから、続きを聞いてください。');
+      sysMsg(hhmm() + ' 画面の共有を始めました');
+      paintShow(); liveState();
+    } catch (e) {
+      if (v === S.video) dropShow();
+      if (e && e.name !== 'NotAllowedError') toast('画面を共有できませんでした。会話はそのまま続けられます');
+    } finally { btn.disabled = false; }
+  }
+  function stopShow() {
+    if (!S.show) return;
+    var v = S.video;
+    dropShow();
+    try { if (v) v.sender.replaceTrack(null).catch(function () { }); } catch (e) { }
+    instruct('相手が画面の共有を止めました。最後に見えた画面は、もう今の画面ではありません。見えているものとして話さず、会話を続けてください。');
+    sysMsg(hhmm() + ' 画面の共有を止めました');
+    liveState();
+  }
+
   function onEvent(ev) {
     switch (ev.type) {
       case 'session.started':
         S.ready = true; S.startedAt = S.startedAt || Date.now();
         setStatus('live', '会話中');
-        setState(listenOnly() ? '聞き取り中' : '会話中', S.mode === 'meet' ? '会議の声を聞いています' : (S.mode === 'demo' ? 'サンプル音声で自動検証しています' : AI_NAME + 'に話しかけてください'));
+        setState(listenOnly() ? '聞き取り中' : '会話中', S.mode === 'meet' ? '会議の声を聞いています' : (S.mode === 'demo' ? 'サンプル音声で自動検証しています' : '話しかけてください'));
+        $('#btnShow').hidden = !(S.video && S.video.currentDirection === 'sendonly');
         $('#btnMute').disabled = S.mode === 'demo'; $('#btnSend').disabled = false; $('#btnEnd').hidden = false;
         sysMsg(hhmm() + (S.mode === 'meet' ? ' 会議の聞き取りを開始しました' : ' 会話を開始しました' + (S.mode === 'demo' ? '（サンプル音声での検証）' : '')));
         if (S.draft) setTimeout(function () { steer(S.draft); }, 1500);
@@ -501,6 +550,7 @@
     try { S.pc && S.pc.close(); } catch (e) { }
     if (S.mix) { clearInterval(S.mix.timer); S.mix = null; }
     if (S.demo) S.demo.stopped = true;
+    dropShow(); S.video = null; $('#btnShow').hidden = true;
     S.pc = null; S.dc = null; S.mic = null; S.an_user = null; S.an_ai = null;
     S.cur = { user: null, ai: null };
     $('#remote').srcObject = null;
@@ -791,12 +841,17 @@
     btn.classList.toggle('on', S.muted);
     btn.setAttribute('aria-pressed', S.muted ? 'true' : 'false');
     $('#muteLabel').textContent = S.muted ? 'ミュート中' : 'ミュート';
+    liveState();
+  }
+  function liveState() {
     if (!S.ready) return;
     setState(S.muted ? 'ミュート中' : (listenOnly() ? '聞き取り中' : '会話中'),
       S.muted ? 'あなたの声はAIに届いていません'
-        : (S.mode === 'meet' ? '会議の声を聞いています' : AI_NAME + 'に話しかけてください'));
+        : S.show ? '画面をAIに見せています'
+          : (S.mode === 'meet' ? '会議の声を聞いています' : '話しかけてください'));
   }
   $('#btnMute').onclick = function () { setMuted(!S.muted); };
+  $('#btnShow').onclick = function () { if (S.show) stopShow(); else startShow(); };
   // キーボードの M でミュートを切り替え（文字入力中は除く）
   document.addEventListener('keydown', function (e) {
     if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && S.ready && !$('#btnMute').disabled) {

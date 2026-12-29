@@ -1,94 +1,275 @@
-function stepMode() {
-  return p.step === 5 && plan() && p.approved === p.builds.length;
-}
+'use strict';
+// Stage 04: making a system, talking about it, and putting it into place (spreadsheet, Apps Script, GitHub Pages).
+// Everything runs beside the screen, not in front of it: the documents and the system stay usable meanwhile.
+// 04 is where a project lives once its hearing is done. 05 and 06 are optional and never "the next stage".
 function displayedStage() {
-  // Hearing finished, nothing built yet: the next stage is 04.
+  if (p.builds.length || buildable()) return MAIN_STEPS;
   // While the hearing page writes the documents: 03.
-  if (!stepMode()) return buildable() ? Math.max(p.step, 4) : p.step === 2 && talk.making && talk.id === p.id ? 3 : p.step;
-  if (ticket.status === 'sent') return 7;
-  return p.done.length && p.done.every(Boolean) ? 6 : 5;
+  return p.step === 2 && talk.making && talk.id === p.id ? 3 : Math.min(p.step, MAIN_STEPS);
 }
-async function studioActions(a, i) {
+// working: what the AI or Google is doing for the open project, {kind: 'kit'|'rework'|'chat'|'deploy', at}.
+// trouble: what did not finish, {text, action, label}. inFlow: the project one of the flows below is running for.
+let working = null,
+  trouble = null,
+  inFlow = null;
+const heardAt = () => p.hearing?.updatedAt || 0;
+// The screen after something changed behind it. A text being typed is not touched.
+function refresh(to = '') {
+  bar();
+  if (page || $('#main').hidden || viewedStage() < MAIN_STEPS) return;
+  if (viewedStage() === MAIN_STEPS) {
+    if ($('#chat') && p.builds.length) drawChat(to);
+    else {
+      render();
+      drawChat(to);
+    }
+  }
+  if ($('#right')?.dataset.key !== rightKey()) renderRight();
+}
+async function work(kind, fn, at = Date.now()) {
+  const project = p;
+  working = { kind, at };
+  trouble = null;
+  refresh(kind === 'deploy' ? '' : 'end');
+  try {
+    return await fn(() => {
+      const note = p === project && $('#workNote');
+      if (note && note.textContent !== workNote()) note.textContent = workNote();
+    });
+  } finally {
+    if (p === project) working = null;
+  }
+}
+// Runs one of the flows below. What fails stays in the chat with a button; a toast would be gone before anyone is back.
+async function attempt(fn) {
+  const project = p;
+  if (inFlow === project) return notify('いまの作業が終わるまで、お待ちください。', true);
+  inFlow = project;
+  try {
+    await fn();
+  } catch (e) {
+    if (e.left || p !== project) return;
+    trouble = { text: e.message, action: 'retry', label: 'もう一度', ...(e.trouble || {}) };
+    if (away()) notify(e.message, true);
+  } finally {
+    if (inFlow === project) inFlow = null;
+  }
+  if (p === project) refresh(trouble ? 'end' : '');
+}
+const away = () => page || $('#main').hidden || viewedStage() !== MAIN_STEPS;
+
+async function build() {
+  if (!hasHearing()) return openHearing();
+  if (!readyForAI()) return readySettings();
+  const heard = heardAt();
+  const out = await work('kit', (tell) => job('kit', { target: p.target, bot: { on: true, off: false }[p.bot] }, tell));
+  await install('kit', out, heard);
+}
+// request: what to change, in the words the chat worked out. It rides with the project, so that a reload can still finish it.
+async function revise(request) {
+  const made = plan(),
+    heard = heardAt();
+  p.pendingRequest = request;
+  const out = await work('rework', (tell) =>
+    job('rework', { request, version: p.builds.length - 1, target: made?.target, bot: made?.bot, focus: lookingAt() }, tell),
+  );
+  await install('rework', out, heard);
+}
+async function install(kind, out, heard) {
+  const b = out.build;
+  // A hearing that ended meanwhile wrote newer requirements: they stay.
+  if (heardAt() === heard) p.spec = out.spec;
+  // basis: which hearing result this version was built from (a newer hearing offers a rebuild).
+  b.basis = kind === 'kit' ? heard : p.builds.at(-1)?.basis || 0;
+  addVersion(b, b.changes);
+  assignTasks([...(out.spec.todos || []), ...b.todos]);
+  await putInPlace();
+  if (away()) notify('システムができました。');
+}
+function addVersion(b, text) {
+  const before = JSON.stringify(plan()?.steps || []);
+  p.builds.push(b);
+  lighten(p);
+  const steps = b.plan?.steps || [];
+  // The same steps keep their checks: a small change does not start them over.
+  if (JSON.stringify(steps) !== before || p.done.length !== steps.length) p.done = steps.map(() => false);
+  delete p.pendingRequest;
+  p.step = MAIN_STEPS;
+  buildIndex = -1;
+  stepOpen = null;
+  msg('ai', text, '開発', MAIN_STEPS, p.builds.length);
+  if (p.builds.length === 1) view = defaultView();
+  refresh('report');
+}
+// Save the version, then make the real things or bring them up to date.
+async function putInPlace(fresh = false) {
+  await save();
+  if (!real()) return;
+  const project = p,
+    first = !p.system?.v;
+  let r;
+  try {
+    r = await work('deploy', () => call('system.deploy', { id: p.id, ...(fresh ? { fresh: true } : {}) }));
+  } catch (e) {
+    if (p !== project) throw goneAway();
+    if (!p.system) view = 'code'; // what there is so far
+    if (config.admin && !config.auto) e.trouble = { action: 'autoSetup', label: '準備する' };
+    throw e;
+  }
+  if (p !== project) throw goneAway();
+  p.system = r.system;
+  if (r.lost) throw Object.assign(Error('スプレッドシートが見つかりません。削除されたか、共有から外れています。'), { trouble: { action: 'remakeAsk', label: '新しく作る' } });
+  config.auto = true;
+  refresh(first ? 'report' : '');
+  watchPages();
+}
+async function say(text) {
+  if (!readyForAI()) return readySettings();
+  delete p.pendingRequest;
+  buildIndex = -1;
+  msg('user', text, 'チャット', MAIN_STEPS);
+  setChat('');
+  // Versions that kept no code cannot be asked about: they go straight to the next version.
+  if (!plan()) return revise(text);
+  const project = p;
+  let out;
+  try {
+    out = await work('chat', (tell) => job('chat', { message: text, focus: lookingAt() }, tell));
+  } catch (e) {
+    if (p === project && !e.left) {
+      keepJob(project, null);
+      p.messages.pop();
+      if (!inputCache.trim()) setChat(text);
+      e.trouble = { action: '', label: '' };
+    }
+    throw e;
+  }
+  await answer(out);
+}
+async function answer(out) {
+  msg('ai', out.reply, 'チャット', MAIN_STEPS);
+  if (out.change) return revise(out.request);
+  refresh('end');
+  await save();
+}
+function setChat(text) {
+  inputCache = text;
+  const box = $('#chat');
+  if (!box) return;
+  box.value = text;
+  grow(box);
+}
+// What the person has in front of them on the right, in words.
+const lookingAt = () =>
+  DECKS[view] ? deckName(view) + ' ' + slideInView() + 'ページ' : { sheet: 'スプレッドシート', app: '画面', doc: '要件定義書', code: codeFiles()[codeIndex()]?.name }[view] || view;
+// Goes on from wherever the last attempt stopped, or the project was closed.
+async function goOn(asked = false) {
+  if (asked && dirty) await save();
+  const old = keptJob(p);
+  if (old?.job && old.count === p.builds.length && ['kit', 'rework', 'chat'].includes(old.kind)) {
+    const out = await work(old.kind, (tell) => waitJob(old.job, p, tell), old.at);
+    return old.kind === 'chat' ? answer(out) : install(old.kind, out, old.heard);
+  }
+  if (old) keepJob(p, null);
+  if (asked && p.pendingRequest) return revise(p.pendingRequest);
+  if (asked && !p.builds.length) return build();
+  if (real() && !deployed() && (asked || p.system)) return putInPlace();
+  watchPages();
+}
+
+async function copyText(button, text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    return notify('コピーできませんでした。', true);
+  }
+  const words = $('span', button);
+  if (!words) return;
+  const before = words.dataset.was || (words.dataset.was = words.textContent);
+  words.textContent = 'コピーしました';
+  setTimeout(() => (words.textContent = before), 1800);
+}
+// key: the part of the command behind the colon, i: the same as a number.
+async function studioActions(a, i, key) {
   switch (a) {
-    case 'artifacts':
-      return artifacts();
     case 'enableClaude':
       return readySettings();
+    case 'autoSetup':
+      return settings('auto');
     case 'importFeedback':
+      close();
       return $('#fbFile').click();
-    case 'acceptMock':
-      if (activeVersion() !== p.builds.length - 1) throw Error('最新の版を選んでください。');
-      if (!plan()) p.builds.at(-1).plan = await job('manual', {});
-      if (inputCache.trim()) throw Error('入力中の修正を送信してください。');
-      if (p.approved !== p.builds.length) p.done = plan().steps.map(() => false);
-      p.approved = p.builds.length;
-      advance(5, 'app');
-      await save();
-      render();
+    case 'build':
+      return attempt(build);
+    case 'rebuildAsk':
+      return confirmBox(
+        '作り直しますか？',
+        'いまのコードは、新しいヒアリングの内容で作ったものに入れ替わります。スプレッドシートに入れたデータは残ります。',
+        'rebuild',
+        '作り直す',
+      );
+    case 'rebuild':
+      close();
+      return attempt(build);
+    case 'renew':
+      return attempt(() => revise('いまの機能と画面のまま、スプレッドシートとGASが自動で作られ、そのまま業務で使える形に作り直してください。'));
+    case 'retry':
+      return attempt(() => goOn(true));
+    case 'remakeAsk':
+      return confirmBox('新しく作りますか？', '新しいスプレッドシートとGASを作ります。前のスプレッドシートのデータは引き継ぎません。', 'remake', '新しく作る');
+    case 'remake':
+      close();
+      return attempt(() => putInPlace(true));
+    case 'goBack': {
+      const old = currentBuild();
+      if (!old?.plan || buildIndex < 0) return;
+      return attempt(async () => {
+        addVersion({ ...structuredClone(old), todos: [] }, '選んだ版に戻しました。');
+        await putInPlace();
+      });
+    }
+    case 'show':
+      switchPhone('panel');
+      return showTab(key);
+    case 'openCode':
+      switchPhone('panel');
+      buildIndex = -1;
+      codeName = codeFiles()[i]?.name || '';
+      return showTab('code');
+    case 'toSteps':
+      return toSteps();
+    case 'reloadApp':
+      return reloadApp();
+    case 'allowApp':
+      allowUntil = Date.now() + 300000;
+      window.open(p.system.webUrl, '_blank', 'noopener');
       return;
-    case 'backMock':
-      if (delivered()) throw Error('取り戻してから修正してください。');
-      advance(4, 'app');
-      await save();
-      render();
-      return;
+    case 'takeEdits': {
+      const files = edited.files;
+      if (!files) return;
+      return attempt(async () => {
+        p.builds.at(-1).plan.files = files;
+        edited = { id: '', at: 0, files: null };
+        await putInPlace();
+        notify('取り込みました。');
+      });
+    }
     case 'planZip':
+      close();
       return await run('準備しています', async () => {
         await save();
-        await exportFile({ kind: 'plan', ...bundleFields() }, nameFor('作業手順書とコード_v' + p.builds.length + '.zip'));
+        await exportFile({ kind: 'plan', ...bundleFields() }, nameFor('手順書とコード.zip'));
       });
     case 'getCode': {
-      const f = currentBuild().plan.files[i];
-      return download(f.content, f.name);
-    }
-    case 'inspectCode': {
-      const f = currentBuild().plan.files[i];
-      pop(
-        f.name,
-        `<pre class="sourceCode" tabindex="0">${esc(f.content)}</pre><div class="actions">${button('copyCode:' + i, 'コピー', 'copy', 'outline')}${button('getCode:' + i, '保存', 'download', 'primary')}</div><p role="status" id="copied"></p>`,
-        'code',
-      );
-      return;
+      const f = codeFiles()[codeIndex()];
+      return f && download(f.content, f.name);
     }
     case 'copyCode':
-      await navigator.clipboard.writeText(currentBuild().plan.files[i].content);
-      $('#copied').textContent = 'コピーしました。';
-      return;
-    case 'ask':
-      return consultation(i);
-    case 'question': {
-      const q = $('#askText').value.trim(),
-        warning = $('#adviceError');
-      if (!q) {
-        warning.textContent = '内容を入力してください。';
-        return;
-      }
-      const go = $('[data-action^="question:"]', dialog);
-      go.disabled = true;
-      $('#askText').readOnly = true;
-      const snapshot = p;
-      try {
-        await run('相談しています', async () => {
-          const response = await job('help', { index: i, question: q });
-          if (snapshot !== p) return;
-          (p.advice ||= []).push({ index: i, question: q, reply: response.reply });
-          await save();
-          if (dialog.open && warning.isConnected) consultation(i);
-          else notify('回答を保存しました。');
-        });
-      } catch (e) {
-        warning.textContent = e.message;
-        go.disabled = false;
-        $('#askText').readOnly = false;
-      }
-      return;
-    }
-    case 'receipt':
-      await loadReceipt();
-      render();
-      return pop('依頼状況', receiptBlock());
+      return copyText($('[data-action="copyCode"]'), codeFiles()[codeIndex()]?.content || '');
+    case 'copyUrl':
+      return copyText($('[data-action="copyUrl"]'), publicUrl() || p.system.webUrl);
     case 'survey':
-      if (!p.done.length || !p.done.every(Boolean)) throw Error('未確認の手順があります。');
+      if (!plan()) throw Error('先に、システムを作成してください。');
       return askTeam();
     case 'submitRequest': {
       const selected = $$('.rqOptions input:checked').map((e) => +e.value),
@@ -126,8 +307,8 @@ async function studioActions(a, i) {
                 version: p.builds.length,
                 at: Date.now(),
               };
+          stageView = 6;
           render();
-          $('#handOff')?.scrollIntoView({ block: 'nearest' });
           celebrate();
         });
       } catch (e) {
@@ -135,6 +316,7 @@ async function studioActions(a, i) {
           ticket = ticketOf(await call('team.status', { id: p.id }));
         } catch {}
         if (ticket.status === 'sent') {
+          stageView = 6;
           render();
           return celebrate();
         }
@@ -159,25 +341,34 @@ async function studioActions(a, i) {
         const r = await call('team.withdraw', { id: p.id, receipt: ticket.receipt || undefined });
         const back = ticketOf(r);
         ticket = back.status ? back : { ...ticket, status: 'withdrawn' };
+        if (stageView === 6) stageView = 5;
         render();
-        $('#handOff')?.scrollIntoView({ block: 'nearest' });
         notify('取り戻しました。');
       });
   }
 }
 const studioCommands = [
-  'artifacts',
   'enableClaude',
+  'autoSetup',
   'importFeedback',
-  'acceptMock',
-  'backMock',
+  'build',
+  'rebuildAsk',
+  'rebuild',
+  'renew',
+  'retry',
+  'remakeAsk',
+  'remake',
+  'goBack',
+  'show',
+  'openCode',
+  'toSteps',
+  'reloadApp',
+  'allowApp',
+  'takeEdits',
   'planZip',
   'getCode',
-  'inspectCode',
   'copyCode',
-  'ask',
-  'question',
-  'receipt',
+  'copyUrl',
   'survey',
   'submitRequest',
   'undo',
@@ -193,6 +384,14 @@ document.addEventListener('change', async (e) => {
     botChanged();
     delaySave();
   }
+  if (f.id === 'codeFile') {
+    codeName = codeFiles()[+f.value]?.name || '';
+    renderRight();
+  }
+  if (f.id === 'versions') {
+    buildIndex = +f.value === p.builds.length - 1 ? -1 : +f.value;
+    renderRight();
+  }
   if (f.id === 'fbFile') {
     try {
       const file = f.files[0];
@@ -200,33 +399,21 @@ document.addEventListener('change', async (e) => {
       if (file.size > 40000) throw Error('1万字以内のテキストを選んでください。');
       const content = await file.text();
       if (content.length > 10000) throw Error('1万字以内にしてください。');
-      if (!$('#chat')) throw Error('修正の画面で読み込んでください。');
-      inputCache = content;
-      $('#chat').value = inputCache;
-      grow($('#chat'));
+      if (!$('#chat')) throw Error('04 システム作成・修正の画面で読み込んでください。');
+      setChat(content);
       $('#chat').focus();
-      notify('読み込みました。');
     } catch (e) {
       notify(e.message, true);
     } finally {
       f.value = '';
     }
   }
-  if (f.dataset.done != null && stepMode() && !delivered()) {
-    const idx = Number(f.dataset.done),
-      before = $('#guide').scrollTop;
-    p.done[idx] = f.checked;
-    const was = f.checked;
-    // The header follows the progress (05 → 06 when every step is checked); the screen stays.
-    if (stageView && stageView === displayedStage()) stageView = 0;
-    $('#left').outerHTML = leftStage();
-    bar();
-    if ($('.mobiletabs [data-action="mobile:chat"]'))
-      $('.mobiletabs [data-action="mobile:chat"]').textContent = STEPS[viewedStage() - 1];
-    const g = $('#guide');
-    g.scrollTop = before;
-    if (was)
-      ($('.guideStep.next', g) || $('#handOff')).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (f.dataset.done != null) {
+    // Checked: the next step opens by itself.
+    p.done[+f.dataset.done] = f.checked;
+    stepOpen = f.checked ? null : +f.dataset.done;
+    drawChat('stay');
+    if (f.checked) toSteps();
     delaySave();
   }
 });

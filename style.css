@@ -170,7 +170,7 @@ progress::-moz-progress-bar {
   border: 0;
 }
 
-/* ---------- 開発の流れ（7工程。細い線で区切った行） ---------- */
+/* ---------- 開発の流れ（4工程と、任意の2工程。細い線で区切った行） ---------- */
 .flow li {
   border-bottom: 1px solid var(--line);
 }
@@ -217,6 +217,23 @@ button.flowstep:hover > svg {
 button.flowstep:hover b {
   color: var(--primary);
   text-decoration: underline;
+}
+/* 任意の工程: 点線で分ける */
+.flowMore {
+  margin-top: var(--s2);
+  padding-top: var(--s3);
+  border-top: 2px dashed var(--dash);
+}
+.flowMore > p {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--label);
+}
+.optional {
+  margin-left: var(--s2);
+  font-size: 0.72em;
+  font-weight: 700;
+  color: var(--label);
 }
 /* 「いまここ」 */
 .here {
@@ -429,7 +446,7 @@ button.flowstep:hover b {
   font-size: 26px;
 }
 
-/* ---------- 04〜07 作業画面（左: 操作、右: 試作品・文書・スライド） ---------- */
+/* ---------- 04〜06 作業画面（左: チャットと依頼、右: 作ったものと資料） ---------- */
 #main.work {
   display: grid;
   grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
@@ -494,15 +511,8 @@ button.flowstep:hover b {
   display: flex;
 }
 /* 行の端にある文字だけのボタンは、文字の端を本文の端にそろえる */
-.guideFoot > .btn:first-child,
-.lower.actions > .btn:first-child,
-.footrow .row > .btn:first-child {
+.lower.actions > .btn:first-child {
   margin-left: calc(var(--s3) * -1);
-}
-.revisionTitle {
-  flex: none;
-  padding-bottom: var(--s2);
-  font-size: 22px;
 }
 .chatlog {
   padding: var(--s3) var(--s2) var(--s3) 0;
@@ -575,10 +585,6 @@ button.flowstep:hover b {
   border-width: 6px 6px 0;
   border-color: var(--primary) transparent transparent;
 }
-.modelRow {
-  display: flex;
-  gap: var(--s2);
-}
 .editor {
   display: flex;
   align-items: flex-end;
@@ -590,9 +596,6 @@ button.flowstep:hover b {
 }
 .btn.iconbtn.primary {
   padding: 0;
-}
-.footrow .row {
-  gap: 0;
 }
 .buildStart h2 {
   margin: var(--s4) 0 var(--s5);
@@ -670,65 +673,6 @@ button.flowstep:hover b {
   font-weight: 400;
   cursor: pointer;
 }
-.tasks {
-  display: grid;
-}
-.task {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  padding: var(--s2) 0;
-  border-bottom: 1px solid var(--line);
-}
-.task label {
-  flex: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s3);
-  cursor: pointer;
-}
-.task label input {
-  margin-top: 4px;
-}
-.task select {
-  width: auto;
-}
-.exports {
-  display: grid;
-  gap: var(--s2);
-  margin: var(--s4) 0;
-}
-.btn.export {
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 52px;
-  padding: 0 var(--s4);
-  border: 1px solid var(--field-line);
-  background: var(--white);
-  text-align: left;
-}
-.btn.export > span {
-  flex: 1;
-  display: flex;
-  align-items: baseline;
-  gap: var(--s2);
-}
-.btn.export small {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--label);
-}
-.btn.export:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-  text-decoration-line: none;
-}
-.googleLinks {
-  display: flex;
-  gap: var(--s2);
-  flex-wrap: wrap;
-  margin: 0 0 var(--s4);
-}
 .prereq .card {
   margin-top: var(--s5);
 }
@@ -736,73 +680,187 @@ button.flowstep:hover b {
   margin-top: var(--s4);
 }
 
-/* 作業手順書（05〜07） */
-.guide {
-  padding: 0 var(--s2) var(--s5) 0;
-}
-.guideHead {
+/* チャットの中: 作業中・終わらなかったこと・できたもの */
+.wait {
   display: grid;
   gap: var(--s2);
+  min-width: min(300px, 100%);
 }
-.guideHead h2 {
-  font-size: 24px;
+.wait > span:not(.progress) {
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-line;
 }
-.guideHead .actions > span {
-  font-family: Manrope, sans-serif;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--primary);
+.wait > span:empty {
+  display: none;
 }
-.guideLead {
-  margin: var(--s3) 0;
-  padding: 0 var(--s4);
-  border-radius: var(--r);
-  background: var(--white);
+.wait .progress {
+  width: 100%;
+  margin: var(--s1) 0;
 }
-.guideLead summary {
+.trouble {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+}
+.madeLinks {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s5);
+  margin-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+.madeLink {
+  display: inline-flex;
   align-items: center;
   gap: var(--s2);
   min-height: var(--h);
-  font-weight: 700;
+  color: var(--link);
+  font-weight: 600;
+}
+.madeLink span {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.madeLink:hover {
+  color: var(--primary);
+}
+.madeLink:hover span {
+  text-decoration-thickness: 2px;
+}
+.report .bubble:has(.madeLinks) {
+  width: 100%;
+  max-width: 100%;
+}
+.openPoints {
+  margin-top: var(--s3);
+  font-size: 15px;
+}
+.openPoints summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 36px;
+  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
-.guideLead summary::-webkit-details-marker {
+.openPoints summary::-webkit-details-marker {
   display: none;
 }
-.guideLead summary:hover {
+.openPoints summary:hover {
   color: var(--primary);
 }
-.guideLead summary > svg {
+.openPoints summary > svg {
   transition: transform var(--t);
 }
-.guideLead[open] {
-  padding-bottom: var(--s4);
-}
-.guideLead[open] summary > svg {
+.openPoints[open] summary > svg {
   transform: rotate(90deg);
 }
-.attachmentList {
-  display: grid;
-  margin: var(--s3) 0;
-  border-top: 1px solid var(--line);
+.openPoints ul {
+  padding-left: 1.4em;
+  list-style: disc;
 }
-.attachmentList > div {
+.openPoints li {
+  margin: var(--s1) 0;
+}
+/* いまの手順が画面の外にあるときの、細い案内 */
+.stepLine {
   display: flex;
   align-items: center;
-  gap: var(--s2);
-  min-height: 52px;
-  border-bottom: 1px solid var(--line);
+  gap: var(--s3);
+  flex: none;
+  width: 100%;
+  min-height: var(--h);
+  margin-top: var(--s2);
+  padding: 0 var(--s4);
+  border: 1px solid var(--primary);
+  border-radius: var(--r);
+  background: var(--white);
+  color: var(--primary);
+  font-size: 15px;
+  text-align: left;
 }
-.attachmentList b {
+.stepLine[hidden] {
+  display: none;
+}
+.stepLine b {
+  flex: none;
+}
+.stepLine span {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.attachmentList > div > svg {
+.stepLine:hover {
+  background: var(--blue-50);
+}
+/* 手順 */
+.guide {
+  margin: var(--s5) 0;
+}
+.guideHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.guideHead h2 {
+  font-size: 20px;
+}
+.guideHead > b {
+  font-family: Manrope, sans-serif;
+  font-size: 18px;
   color: var(--primary);
+}
+.guideHead progress {
+  grid-column: 1 / -1;
+}
+.stepList {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+.guideStep.next {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.inUse {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  margin-top: var(--s5);
+  text-align: center;
+}
+.inUse .btn {
+  width: min(420px, 100%);
+}
+/* 05 頼めること */
+.canAsk {
+  display: grid;
+  gap: 0;
+  margin: var(--s4) 0;
+  border-top: 1px solid var(--line);
+}
+.canAsk li {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+  font-weight: 600;
+}
+.canAsk svg {
+  color: var(--success);
+}
+.after {
+  margin-top: var(--s4);
+  text-align: center;
 }
 .guideLinks {
   display: flex;
@@ -815,16 +873,8 @@ button.flowstep:hover b {
   align-items: center;
   gap: var(--s1);
 }
-.stepList {
-  display: grid;
-  gap: var(--s3);
-  margin-top: var(--s5);
-}
 .guideStep {
   padding: 0 var(--s4);
-}
-.guideStep.next {
-  border: 2px solid var(--primary);
 }
 .guideStep summary {
   display: flex;
@@ -896,34 +946,6 @@ button.flowstep:hover b {
   font-weight: 600;
   cursor: pointer;
 }
-#handOff {
-  display: grid;
-  gap: var(--s4);
-  justify-items: center;
-  margin-top: var(--s6);
-  text-align: center;
-}
-#handOff h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  justify-self: start;
-  margin: 0;
-  font-size: 20px;
-}
-#handOff p {
-  margin: 0;
-}
-#handOff > .btn.primary {
-  width: min(420px, 100%);
-  min-height: 56px;
-  font-size: 18px;
-}
-.guideFoot {
-  flex: none;
-  padding-top: var(--s3);
-  border-top: 1px solid var(--line);
-}
 .ticketInfo {
   display: grid;
   gap: var(--s2);
@@ -949,7 +971,7 @@ button.flowstep:hover b {
   border-color: var(--white);
 }
 
-/* 右側: 試作品・文書・スライド */
+/* 右側: 作ったもの（実物・コード）と資料 */
 #right.activepanel {
   display: flex;
   flex-direction: column;
@@ -959,43 +981,159 @@ button.flowstep:hover b {
   border-radius: var(--r);
   background: var(--white);
 }
+.righthead {
+  flex: none;
+}
+.rightbody {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.rightbody[hidden],
+.livePanes[hidden],
+.live[hidden] {
+  display: none;
+}
+/* タブの下の1行。Chrome のタブで開くボタンは、いつも右の端 */
 .apptop {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s3);
-  flex: none;
-  padding: var(--s3) var(--s4);
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
 }
 .apptop select {
+  flex: 0 1 auto;
   width: auto;
   min-width: 0;
-  max-width: 420px;
+  max-width: 300px;
   font-size: 15px;
 }
+.apptop .picks {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.apptop #codeFile {
+  flex: none;
+  max-width: 50%;
+}
+/* 前の版を見ているときは「この版に戻す」が並ぶので、1段を使う */
+.apptop .picks:has(.btn) {
+  flex-basis: 100%;
+}
 .apptop .row {
-  margin-left: auto;
+  display: flex;
   flex: none;
   flex-wrap: nowrap;
-  gap: 0;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 0 auto;
+}
+.apptop .iconbtn + .iconbtn {
+  margin-left: calc(var(--s2) * -1);
+}
+.publishing {
+  font-size: 14px;
+}
+/* 実物の枠: 重ねて置き、開いているタブのものだけを見せる */
+.livePanes {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.live {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.live iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  background: var(--white);
+}
+.live.mobileframe {
+  background: var(--blue-50);
+}
+/* 新しい版が出るまで、前の版を隠しておく */
+.switching {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--s4);
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  background: var(--white);
+}
+.switching[hidden] {
+  display: none;
+}
+.live.mobileframe iframe {
+  align-self: center;
+  width: min(390px, 100%);
+}
+.askAllow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2) var(--s4);
+  flex: none;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line);
+  background: var(--blue-50);
+  font-weight: 600;
+}
+.askAllow[hidden] {
+  display: none;
 }
 .frame {
   flex: 1;
   min-height: 0;
   width: 100%;
   margin: 0 auto;
-  padding: 0 var(--s4) var(--s4);
 }
 .frame.mobileframe {
-  width: min(407px, 100%);
+  width: min(390px, 100%);
 }
 .frame iframe {
   display: block;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
+  border: 0;
   background: var(--white);
+}
+.emptyPane {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  flex: 1;
+  padding: var(--s5);
+  text-align: center;
+}
+pre.sourceCode {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--s4);
+  overflow: auto;
+  background: var(--blue-1200);
+  color: var(--white);
+  font: 13px/1.7 ui-monospace, Consolas, 'Courier New', monospace;
+  white-space: pre;
+  tab-size: 2;
 }
 .docpreview {
   padding: var(--s5) var(--s6);
@@ -1053,9 +1191,6 @@ button.flowstep:hover b {
   height: 100%;
   object-fit: contain;
 }
-.slidezone .googleLinks {
-  margin: 0;
-}
 .deckwait {
   margin: auto;
 }
@@ -1063,16 +1198,6 @@ button.flowstep:hover b {
 .waiting {
   display: grid;
   place-items: center;
-}
-.btn.dock {
-  flex: none;
-  width: 100%;
-  min-height: 48px;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: var(--white);
-  color: var(--primary);
 }
 .suggestEdit {
   display: none;
@@ -1261,73 +1386,8 @@ td {
   font-size: 14px;
   line-height: 1.7;
 }
-pre.sourceCode {
-  max-height: 60vh;
-  overflow: auto;
-  margin-bottom: var(--s4);
-  border: 0;
-  background: var(--blue-1200);
-  color: var(--white);
-  font: 13px/1.7 ui-monospace, Consolas, 'Courier New', monospace;
-  white-space: pre;
-}
-#copied {
-  margin-top: var(--s2);
-  color: var(--success);
-}
-textarea.tall {
-  min-height: 128px;
-}
-#letter {
-  min-height: 240px;
-  max-height: 60vh;
-}
 
 /* 手順書・コード、相談、依頼 */
-.actionMenu > p {
-  color: var(--label);
-}
-.miniGuide {
-  counter-reset: g;
-  margin: var(--s4) 0;
-}
-.miniGuide li {
-  counter-increment: g;
-  position: relative;
-  padding: var(--s3) 0 var(--s3) 44px;
-  border-bottom: 1px solid var(--line);
-}
-.miniGuide li::before {
-  content: counter(g, decimal-leading-zero);
-  position: absolute;
-  left: 0;
-  top: var(--s3);
-  font-family: Manrope, sans-serif;
-  font-weight: 700;
-  color: var(--primary);
-}
-.miniGuide p {
-  margin: var(--s1) 0;
-}
-.miniGuide small {
-  color: var(--label);
-}
-.fileRow {
-  margin-bottom: var(--s4);
-}
-.advisor h3 {
-  margin-top: 0;
-}
-#adviceLog {
-  display: grid;
-  gap: var(--s4);
-  max-height: 40vh;
-  overflow: auto;
-  margin: var(--s4) 0;
-}
-#adviceLog:empty {
-  display: none;
-}
 .requestForm .rqLead {
   margin-top: 0;
 }
@@ -2072,6 +2132,11 @@ dialog.congrat .modalbody {
   }
 }
 @media (max-width: 720px) {
+  /* 狭い画面: 表示幅の切り替えは要らない。「開く」だけで伝わる */
+  .apptop [data-action='device'],
+  .apptop .where {
+    display: none;
+  }
   .fileMethods > .btn {
     flex: 1 1 100%;
   }

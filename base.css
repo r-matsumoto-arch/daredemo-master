@@ -514,6 +514,10 @@ button {
 .sheettabs button > svg {
   flex: none;
 }
+/* 5つ並ぶときは余白を詰めて、名前を1行に収める */
+.sheettabs:has(> button:nth-child(5)) > button {
+  padding-inline: var(--s3);
+}
 .sheettabs button + button {
   border-left: 1px solid var(--line);
 }
@@ -558,7 +562,7 @@ p + .points,
   margin-top: 10px;
 }
 
-/* ---------- ヘッダー（2段: ブランド・案件名・メニュー ／ 7つの工程） ---------- */
+/* ---------- ヘッダー（2段: ブランド・案件名・メニュー ／ 4つの工程と、任意の2つ） ---------- */
 .appbar {
   position: sticky;
   top: 0;
@@ -642,11 +646,37 @@ button.pj:hover {
 /* 工程: 細い線で仕切った平らなタブ。開いている工程だけを濃い青で塗り、下に小さな三角。
    終えた工程はチェック、進行中の工程は下線 */
 .stepnav {
+  display: flex;
+  gap: var(--s4);
   height: var(--nav-h);
   padding: 0 var(--s5) var(--s3);
 }
+/* 任意の工程（05・06）: 少し離して「任意」と書き、点線で囲む */
+.stepnav .extra {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.stepnav .extra small {
+  flex: none;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--label);
+}
+.stepnav .extra ol {
+  background: var(--white);
+  outline: 1px dashed var(--dash);
+  outline-offset: -1px;
+}
+.stepnav .extra .stage {
+  padding: 0 var(--s4);
+}
 .stepnav ol {
   display: flex;
+  flex: 1;
+  min-width: 0;
   height: 100%;
   border-radius: var(--r);
   background: var(--groove);
@@ -774,7 +804,11 @@ button.pj:hover {
     gap: var(--s3);
   }
   .stepnav {
+    gap: var(--s3);
     padding: 0 var(--s4) var(--s3);
+  }
+  .stepnav .extra {
+    gap: var(--s2);
   }
   .me {
     display: none;
@@ -803,6 +837,15 @@ button.pj:hover {
   .pj {
     display: none;
   }
+  .stepnav {
+    gap: var(--s2);
+  }
+  .stepnav .extra small {
+    font-size: 12px;
+  }
+  .stepnav .extra .stage {
+    padding: 0 var(--s3);
+  }
   .stepnav li {
     flex: 1 1 0;
   }
@@ -829,10 +872,15 @@ button.pj:hover {
     flex: 1 1 0;
     padding: 0 var(--s2) 3px;
   }
+  .sheettabs:has(> button:nth-child(5)) > button {
+    flex: 1 1 auto;
+    padding-inline: 2px;
+    font-size: 14px;
+  }
 }
 /* 狭いスマホ: ヘッダーのメニューはアイコンだけ（名前は aria-label）にして1行に収める */
 @media (max-width: 520px) {
-  /* タブが4つのときは、名前だけにして1行に収める */
+  /* タブが4つ以上のときは、名前だけにして1行に収める */
   .sheettabs:has(> button:nth-child(4)) > button > svg {
     display: none;
   }

@@ -5,7 +5,6 @@ const kinds = {
   pages: 'チーム内展開できる無料Webアプリ（GitHub Pages＋GAS）',
   gcp: '全社展開できる有料Webアプリ（GCP）',
 };
-const activeVersion = () => (buildIndex < 0 ? p.builds.length - 1 : buildIndex);
 const plan = () => p.builds.at(-1)?.plan;
 let ticket = {},
   celebration,
@@ -16,8 +15,8 @@ const readyForAI = () => !!config.claude;
 const logo = () => `<div class="brand" aria-label="ダレデモマスター">${mark()}<b>ダレデモマスター</b></div>`;
 const FEATURES = [
   ['AIが業務をヒアリング', 1],
-  ['要件定義書と説明資料も自動作成', 3],
-  ['セキュリティやデザインはAIチームへ依頼可能', 5],
+  ['資料もシステムも自動で作成', 3],
+  ['仕上げはAIチームへ依頼可能', 4],
 ];
 // Before the bridge answers: wait. No answer (not signed in to Google): open the Apps Script page to
 // sign in, then use the browser's reload. Another account: one line.
@@ -53,6 +52,16 @@ function lockedScreen(state = loginState, note = state === loginState ? loginNot
 function withChoices(x) {
   if (['works', 'both'].includes(x.target)) Object.assign(x, { target: 'gas', bot: 'on' });
   if (!kinds[x.target]) x.target = 'auto';
+  return x;
+}
+// A saved project in today's form. Until 2026-12-29 there were seven stages, and the steps had a screen of their own.
+function tidyProject(x) {
+  withChoices(x);
+  x.step = Math.min(x.step, MAIN_STEPS);
+  delete x.approved;
+  delete x.advice;
+  const steps = x.builds.at(-1)?.plan?.steps || [];
+  x.done = steps.map((_, i) => !!x.done?.[i]);
   return x;
 }
 // 作成するもの, and LINE WORKS Bot (p.bot: auto | on | off). 自動判定 greys out the slider.
@@ -95,8 +104,13 @@ function ticketOf(r) {
     at: typeof at === 'number' ? at : Date.parse(at) || 0,
   };
 }
+// How far the AI team is, asked each time 06 is opened.
 async function loadReceipt() {
-  ticket = p.id ? ticketOf(await call('team.status', { id: p.id })) : {};
+  const project = p;
+  const r = ticketOf(await call('team.status', { id: p.id }));
+  if (p !== project || JSON.stringify(r) === JSON.stringify(ticket)) return;
+  ticket = r;
+  if (viewedStage() === 6 && !page) render();
 }
 // AI team inbox (admins). Items: requests as the server keeps them.
 let inboxData = null;
