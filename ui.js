@@ -37,9 +37,9 @@ function stageNav() {
     const n = i + 1;
     const over = n <= MAIN_STEPS ? n < now : asked;
     const state = (over ? 'done' : n !== now || page ? 'todo' : 'now') + (n === shown ? ' on' : '');
-    // A conversation goes on while other stages are on screen: a microphone in place of the number.
+    // A conversation goes on while other stages are on screen: a microphone in place of the number (a check only comes in front of it).
     const live = n === 2 && talk.live;
-    return `<li><button type="button" class="stage ${state}" data-action="stage:${n}" ${n === shown ? 'aria-current="step"' : ''} aria-label="${two(n)} ${s}${n > MAIN_STEPS ? '（任意）' : ''}${live ? ' 会話中' : over ? ' 完了' : ''}">${live ? ic('mic', 18) : `<span class="no">${two(n)}</span>${ic('check', 18).replace('<svg ', '<svg class="ck" ')}`}<span class="nm">${s}</span></button></li>`;
+    return `<li><button type="button" class="stage ${state}" data-action="stage:${n}" ${n === shown ? 'aria-current="step"' : ''} aria-label="${two(n)} ${s}${n > MAIN_STEPS ? '（任意）' : ''}${live ? ' 会話中' : over ? ' 完了' : ''}">${live ? ic('mic', 18) : `${ic('check', 18).replace('<svg ', '<svg class="ck" ')}<span class="no">${two(n)}</span>`}<span class="nm">${s}</span></button></li>`;
   };
   const items = STEPS.map(item);
   return `<nav class="stepnav" aria-label="工程"><ol>${items.slice(0, MAIN_STEPS).join('')}</ol><div class="extra"><small>任意</small><ol>${items.slice(MAIN_STEPS).join('')}</ol></div></nav>`;
@@ -371,7 +371,7 @@ function startOver() {
   working = null;
   trouble = null;
   stepOpen = null;
-  stepsShown = false;
+  stepsShown = null;
   codeName = '';
 }
 // A conversation is running: these would end it, so they ask first.

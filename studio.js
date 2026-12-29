@@ -114,7 +114,10 @@ function addVersion(b, text) {
   lighten(p);
   const steps = b.plan?.steps || [];
   // The same steps keep their checks: a small change does not start them over.
-  if (JSON.stringify(steps) !== before || p.done.length !== steps.length) p.done = steps.map(() => false);
+  if (JSON.stringify(steps) !== before || p.done.length !== steps.length) {
+    p.done = steps.map(() => false);
+    stepsShown = null;
+  }
   delete p.pendingRequest;
   p.step = MAIN_STEPS;
   buildIndex = -1;
@@ -149,7 +152,6 @@ async function say(text) {
   if (!readyForAI()) return readySettings();
   delete p.pendingRequest;
   buildIndex = -1;
-  foldSteps(false);
   msg('user', text, 'チャット', MAIN_STEPS);
   setChat('');
   // Versions that kept no code cannot be asked about: they go straight to the next version.
@@ -266,8 +268,6 @@ async function studioActions(a, i, key) {
       buildIndex = -1;
       codeName = codeFiles()[i]?.name || '';
       return showTab('code');
-    case 'toSteps':
-      return foldSteps(true);
     case 'foldSteps':
       return foldSteps();
     case 'askStep': {
@@ -403,7 +403,6 @@ const studioCommands = [
   'goBack',
   'show',
   'openCode',
-  'toSteps',
   'foldSteps',
   'askStep',
   'reloadApp',

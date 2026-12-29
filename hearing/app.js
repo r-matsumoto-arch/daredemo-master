@@ -489,8 +489,60 @@
   // 見せているのは、ボタンを押してから止めるまでの間だけ。録画も保存もしない。資料に残るのは、会話で声に出たことだけ
   function canShow() { return S.mode === 'face' && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia); }
   function instruct(content) { return send({ type: 'session.instructions.append', delegation_id: null, content: content }); }
+  // 見せる映像の作り方（2026年12月29日に実測して決めた）:
+  // ・大きさ: 音声AIとの間の映像（H.264 level 3.1）は、1コマ1280×720相当まで。画面全体や最大化したウィンドウはこれを超え、AIに届かないことがある
+  // ・間隔: 動きのない画面だと、Chrome は最初の数秒に1コマしか送らない。取りこぼすと、AIには何も見えないままになる
+  // そこで、受け取った最後の1コマを、入る大きさに縮めて、止めるまで送り続ける（この画面が裏に回っていても動く）
+  var SHOW_BLOCKS = 3600, SHOW_SIDE = 1280, SHOW_EVERY = 500, SHOW_KEY = 8;
+  function showSize(w, h) {
+    var k = Math.min(1, SHOW_SIDE / Math.max(w, h), Math.sqrt(SHOW_BLOCKS * 256 / (w * h)));
+    var x = Math.max(16, Math.floor(w * k / 16) * 16), y = Math.max(16, Math.floor(h * k / 2) * 2);
+    while ((x / 16) * Math.ceil(y / 16) > SHOW_BLOCKS) y -= 2;
+    return { w: x, h: y };
+  }
+  function steady(src) {
+    if (!window.MediaStreamTrackProcessor || !window.MediaStreamTrackGenerator || !window.OffscreenCanvas) return null;
+    var reader = new MediaStreamTrackProcessor({ track: src, maxBufferSize: 1 }).readable.getReader();
+    var out = new MediaStreamTrackGenerator({ kind: 'video' }), writer = out.writable.getWriter();
+    var cv = new OffscreenCanvas(16, 16), g = cv.getContext('2d', { alpha: false }), t0 = performance.now(), on = true;
+    var it = { track: out, frames: 0 };
+    (async function () {
+      try {
+        while (on) {
+          var r = await reader.read();
+          if (r.done) return;
+          var z = showSize(r.value.displayWidth, r.value.displayHeight);
+          if (cv.width !== z.w || cv.height !== z.h) { cv.width = z.w; cv.height = z.h; }
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(r.value, 0, 0, z.w, z.h);
+          r.value.close(); it.frames++;
+        }
+      } catch (e) { console.warn('show', e); }
+    })();
+    var timer = setInterval(function () {
+      if (it.frames) writer.write(new VideoFrame(cv, { timestamp: Math.round((performance.now() - t0) * 1000) })).catch(function () { });
+    }, SHOW_EVERY);
+    it.stop = function () { on = false; clearInterval(timer); reader.cancel().catch(function () { }); out.stop(); };
+    return it;
+  }
+  // 途中から見ても分かるコマ（キーフレーム）を頼む。keyFrame を受け付けないブラウザでは、何もしない
+  function tuneShow(sender, key) {
+    try {
+      var p = sender.getParameters();
+      if (!p.encodings || !p.encodings.length) return;
+      p.encodings[0].maxBitrate = 2500000;
+      sender.setParameters(p, key ? { encodingOptions: p.encodings.map(function () { return { keyFrame: true }; }) } : {}).catch(function () { });
+    } catch (e) { }
+  }
+  async function sentFrames() {
+    var n = -1;
+    try { (await S.pc.getStats()).forEach(function (s) { if (s.type === 'outbound-rtp' && s.kind === 'video') n = Math.max(n, s.framesSent || 0); }); } catch (e) { }
+    return n; // 数えられないブラウザでは -1
+  }
   function dropShow() {
-    if (S.show) { S.show.onended = null; S.show.stop(); S.show = null; }
+    if (S.show) { S.show.onended = null; S.show.onmute = null; S.show.stop(); S.show = null; }
+    if (S.steady) { S.steady.stop(); S.steady = null; }
+    clearInterval(S.showKey);
     paintShow();
   }
   function paintShow() {
@@ -507,15 +559,35 @@
       var st = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 5 } }, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
       var track = st.getVideoTracks()[0];
       if (v !== S.video) { track.stop(); return; } // 選んでいる間に会話が終わった
-      track.contentHint = 'detail'; // なめらかさより、文字の読みやすさ
       track.onended = function () { if (S.show === track) stopShow(); };
-      S.show = track;
-      await v.sender.replaceTrack(track);
+      S.show = track; S.showSeen = false;
+      var before = await sentFrames();
+      S.steady = steady(track);
+      var send = S.steady ? S.steady.track : track;
+      send.contentHint = 'detail'; // なめらかさより、文字の読みやすさ
+      if (!S.steady) { try { await track.applyConstraints({ width: { max: 1280 }, height: { max: 720 } }); } catch (e) { } }
+      await v.sender.replaceTrack(send);
       if (S.show !== track) return;
       if (track.readyState === 'ended') { stopShow(); return; }
-      instruct('相手が画面の共有を始めました。これから届く映像は、相手のPCの画面です。見えたことのうち要件に関わることを短く声に出して確かめてから、続きを聞いてください。');
-      sysMsg(hhmm() + ' 画面の共有を始めました');
+      tuneShow(v.sender);
       paintShow(); liveState();
+      btn.disabled = false; // つながるのを待つ間も、止められる
+      // 1コマ目が実際に出ていってから、AIに「見えます」と伝える（先に伝えると、見えないまま答え始める）
+      for (var i = 0; i < 40 && S.show === track; i++) {
+        var n = before < 0 ? 1 : (await sentFrames()) - before;
+        if (n > 0) { S.showSeen = true; break; }
+        await sleep(250);
+      }
+      if (S.show !== track) return;
+      if (!S.showSeen) {
+        stopShow();
+        toast('画面が映りませんでした。最小化しているウィンドウは映りません。開いてから、もう一度押してください', 9000);
+        return;
+      }
+      S.showKey = setInterval(function () { if (S.show === track) tuneShow(v.sender, true); }, SHOW_KEY * 1000);
+      instruct('相手が画面の共有を始めました。これから届く映像は、相手のPCの画面です。見えたことのうち要件に関わることを短く声に出して確かめてから、続きを聞いてください。文字が小さくて読めないときは、当てずっぽうで言わず、その部分を大きくするよう頼んでください。');
+      sysMsg(hhmm() + ' 画面の共有を始めました');
+      liveState();
     } catch (e) {
       if (v === S.video) dropShow();
       if (e && e.name !== 'NotAllowedError') toast('画面を共有できませんでした。会話はそのまま続けられます');
@@ -523,12 +595,13 @@
   }
   function stopShow() {
     if (!S.show) return;
-    var v = S.video;
+    var v = S.video, told = S.showSeen;
     dropShow();
     try { if (v) v.sender.replaceTrack(null).catch(function () { }); } catch (e) { }
+    liveState();
+    if (!told) return; // 見えたと伝える前に止まった
     instruct('相手が画面の共有を止めました。最後に見えた画面は、もう今の画面ではありません。見えているものとして話さず、会話を続けてください。');
     sysMsg(hhmm() + ' 画面の共有を止めました');
-    liveState();
   }
 
   function onEvent(ev) {
@@ -921,7 +994,7 @@
     if (!S.ready) return;
     setState(S.muted ? 'ミュート中' : (listenOnly() ? '聞き取り中' : '会話中'),
       S.muted ? 'あなたの声はAIに届いていません'
-        : S.show ? '画面をAIに見せています'
+        : S.show ? (S.showSeen ? '画面をAIに見せています' : '画面をつないでいます')
           : (S.mode === 'meet' ? '会議の声を聞いています' : '話しかけてください'));
   }
   $('#btnMute').onclick = function () { setMuted(!S.muted); };
@@ -1546,5 +1619,5 @@
   async function begin() { if (await openContext()) { restore(); watchOtherJobs(); } }
   begin();
   // スタジオから使う: pane（表示の切り替え）・leave（枠を外す前）。ほかは動作確認用
-  window.__lh = { pane: setPane, leave: leave, S: S, event: onEvent, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, pause: pauseSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest, spoken: spoken, attach: attach, payload: convPayload };
+  window.__lh = { pane: setPane, leave: leave, S: S, event: onEvent, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, pause: pauseSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest, spoken: spoken, attach: attach, showSize: showSize, payload: convPayload };
 })();

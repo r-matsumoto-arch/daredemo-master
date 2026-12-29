@@ -42,21 +42,17 @@ function madeLinks() {
   (plan()?.files || []).forEach((f, i) => out.push(link('openCode:' + i, esc(f.name), 'code-xml')));
   return `<div class="madeLinks">${out.join('')}</div>`;
 }
-// From the report to the steps above the chat.
-function toSteps() {
-  return hasSteps() && stepNow() >= 0 ? `<div class="toSteps">${button('toSteps', stepNow() ? '手順の続きを見る' : '使い始める手順を見る', 'list-checks', 'outline')}</div>` : '';
-}
-// The report on the newest version: what was made, what is still open, and the steps until it is in use.
+// The report on the newest version: what was made.
 function reportHTML(m) {
-  const todos = p.builds.at(-1).todos || [];
-  return `${m ? `<div class="msg report" id="report">${aiName()}<div class="bubble">${proseHTML(plainText(m.text))}${madeLinks()}${toSteps()}</div>` : `<div class="msg report" id="report">${aiName()}<div class="bubble">${madeLinks()}${toSteps()}</div>`}
- ${todos.length ? `<details class="openPoints"><summary>${ic('chevron-right', 16)}確かめておくこと　${todos.length}件</summary><ul>${todos.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+  return `<div class="msg report" id="report">${aiName()}<div class="bubble">${m ? proseHTML(plainText(m.text)) : ''}${madeLinks()}</div>
  ${p.system?.note && deployed() ? `<p class="note">${esc(p.system.note)}</p>` : ''}</div>`;
 }
-// The steps until the system is in use. They stay on top of the chat as one line, which opens and folds; the chat is
-// what this side is for. stepOpen: the step the reader opened, otherwise the first one that is not done.
+// The steps until the system is in use. They come before the talk, the first one that is not done open; checked, the
+// next one opens. The place to write stays below them all the time. stepOpen: the step the reader opened (null: the first not done).
+// stepsShown: what the reader chose with the bar (null: open until every step is done).
 let stepOpen = null,
-  stepsShown = false;
+  stepsShown = null;
+const stepsOpen = () => stepsShown ?? stepNow() >= 0;
 const hasSteps = () => !!plan()?.steps?.length && !(real() && !p.system?.v);
 const stepNow = () => (plan()?.steps || []).findIndex((_, i) => !p.done[i]);
 function stepButton(file) {
@@ -79,7 +75,7 @@ function stepsHTML() {
     now = stepNow(),
     done = steps.filter((_, i) => p.done[i]).length,
     open = stepOpen ?? now;
-  return `<button type="button" class="guideBar" data-action="foldSteps" aria-controls="steps"><b>${real() ? '<span class="wide">使い始める</span>手順' : isGcp() ? '依頼までの手順' : '作業手順'}</b><span class="guideCount">${now < 0 ? ic('check', 16) + '確認済み' : `${now + 1} / ${steps.length}`}</span><span class="guideNow">${now < 0 ? '' : esc(steps[now].title)}</span>${ic('chevron-down', 18)}<progress value="${done}" max="${steps.length}" aria-hidden="true"></progress></button>
+  return `<button type="button" class="guideBar" data-action="foldSteps" aria-controls="steps"><b>${real() ? '<span class="wide">使い始める</span>手順' : isGcp() ? '依頼までの手順' : '作業手順'}</b><span class="guideCount">${now < 0 ? ic('check', 16) + '確認済み' : `${now + 1} / ${steps.length}`}</span>${ic('chevron-down', 18)}<progress value="${done}" max="${steps.length}" aria-hidden="true"></progress></button>
  <div class="guideFold"><div class="guideBody" id="steps">${workLinks()}${steps
    .map(
      (s, i) => `<article class="guideStep ${p.done[i] ? 'ok' : i === now ? 'next' : ''}">
@@ -96,29 +92,35 @@ function drawSteps() {
   box.hidden = !hasSteps();
   const html = box.hidden ? '' : stepsHTML();
   if (box.drawn === html) return;
-  const top = $('#steps')?.scrollTop || 0;
+  const first = !box.drawn;
   box.drawn = html;
   box.innerHTML = html;
   if (box.hidden) return;
-  if (top) $('#steps').scrollTop = top;
   markSteps(box);
+  if (first && stepsOpen()) toStep();
+}
+// The steps and the talk scroll together, under the bar. This brings the step one is at right below it.
+function toStep(behavior = 'auto') {
+  const log = $('#log'),
+    at = $('.guideStep.next', log) || $('.inUse', log);
+  if (at) log.scrollTo({ top: log.scrollTop + at.getBoundingClientRect().top - log.getBoundingClientRect().top - $('.guideBar', log).offsetHeight, behavior });
 }
 function markSteps(box) {
-  box.classList.toggle('open', stepsShown);
-  $('.guideBar', box).setAttribute('aria-expanded', stepsShown);
-  $('#steps').inert = !stepsShown;
+  const open = stepsOpen();
+  box.classList.toggle('open', open);
+  $('.guideBar', box).setAttribute('aria-expanded', open);
+  $('#steps').inert = !open;
 }
-// Opens or folds the steps. Opened, the step one is at is on top.
-function foldSteps(show = !stepsShown) {
-  const box = $('#guide'),
-    was = stepsShown;
-  stepsShown = show;
+// Opens or folds the steps. From further down in the talk, the bar leads back to them instead.
+function foldSteps(show) {
+  const box = $('#guide');
   if (!box || box.hidden) return;
+  const open = stepsOpen(),
+    away = open && $('.guideFold', box).getBoundingClientRect().bottom < $('#log').getBoundingClientRect().top + 130;
+  if (show === undefined && away) return toStep('smooth');
+  stepsShown = show ?? !open;
   markSteps(box);
-  if (!show) return;
-  const list = $('#steps'),
-    at = $('.guideStep.next', list) || $('.inUse', list);
-  if (at) list.scrollTo({ top: at.offsetTop - list.offsetTop, behavior: was ? 'smooth' : 'auto' });
+  if (stepsShown) toStep(open ? 'smooth' : 'auto');
 }
 // Every step is done. A system of one's own goes into use as it is; one for GCP is handed to the AI team.
 function readyHTML() {
@@ -169,11 +171,11 @@ function drawChat(to = '') {
   if (!box) return;
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 110;
   const top = box.scrollTop;
-  box.innerHTML = p.builds.length ? chatHTML() : chatEnd();
+  $('#said').innerHTML = p.builds.length ? chatHTML() : chatEnd();
   const send = $('.editor .send');
   if (send) send.disabled = !!working;
   box.scrollTop = to === 'end' || (!to && near && working) ? box.scrollHeight : top;
-  if (to === 'report' && $('#report')) box.scrollTop = $('#report').offsetTop - box.offsetTop;
+  if (to === 'report' && $('#report')) box.scrollTop += $('#report').getBoundingClientRect().top - box.getBoundingClientRect().top - ($('.guideBar')?.offsetHeight || 0);
   drawSteps();
 }
 document.addEventListener(
@@ -188,15 +190,14 @@ document.addEventListener(
 );
 // 04 with nothing made yet: what to make, and the button.
 function buildStart() {
-  if (working) return `<div class="chatlog" id="log" role="log"></div>`;
+  if (working) return `<div class="chatlog" id="log"><div id="said" role="log"></div></div>`;
   return `<div class="scroll section buildStart"><div class="card"><p class="callout">要件がまとまりました</p><h2>${esc(p.spec?.headline || p.title)}</h2>
  ${targetChoice()}${trouble ? `<p role="alert">${esc(trouble.text)}</p>` : ''}<div class="introGo">${go('build', trouble ? 'もう一度作成' : 'システムを作成')}</div></div></div>
  <div class="actions lower">${button('hearing', 'ヒアリングに戻る', 'arrow-left')}</div>`;
 }
 function chatPanel() {
   return `${hearingNewer() && !working ? '<div class="note"><span>ヒアリングが更新されました</span>' + button('rebuildAsk', '作り直す', 'refresh-cw', 'outline') + '</div>' : ''}
- <section class="guide" id="guide" aria-label="手順" hidden></section>
- <div class="chatlog" id="log" role="log"></div>
+ <div class="chatlog" id="log"><section class="guide" id="guide" aria-label="手順" hidden></section><div id="said" role="log"></div></div>
  <div class="lower">${readyForAI() ? '' : '<div class="modelRow">' + button('enableClaude', 'Claudeを設定', 'settings-2', 'outline') + '</div>'}
  ${compose('直したいことや質問（例　今日が期限の案件を赤く）')}</div>`;
 }

@@ -644,7 +644,7 @@ button.pj:hover {
   color: var(--label);
 }
 /* 工程: 細い線で仕切った平らなタブ。開いている工程だけを濃い青で塗り、下に小さな三角。
-   終えた工程はチェック、進行中の工程は下線 */
+   終えた工程は番号の前にチェック、進行中の工程は下線 */
 .stepnav {
   display: flex;
   gap: var(--s4);
@@ -719,9 +719,6 @@ button.pj:hover {
   display: none;
   width: 18px;
   height: 18px;
-}
-.stage.done .no {
-  display: none;
 }
 .stage.done .ck {
   display: block;
@@ -855,6 +852,15 @@ button.pj:hover {
   .stage {
     padding: 0 var(--s1);
     gap: var(--s1);
+  }
+  .stage.done:not(.on) {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.2;
+  }
+  .stage.done:not(.on) .ck {
+    width: 14px;
+    height: 14px;
   }
   .stage.on {
     padding: 0 var(--s3);

@@ -740,62 +740,28 @@ button.flowstep:hover b {
   width: 100%;
   max-width: 100%;
 }
-.openPoints {
-  margin-top: var(--s3);
-  font-size: 15px;
-}
-.openPoints summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  min-height: 36px;
-  font-weight: 600;
-  list-style: none;
-  cursor: pointer;
-}
-.openPoints summary::-webkit-details-marker {
-  display: none;
-}
-.openPoints summary:hover {
-  color: var(--primary);
-}
-.openPoints summary > svg {
-  transition: transform var(--t);
-}
-.openPoints[open] summary > svg {
-  transform: rotate(90deg);
-}
-.openPoints ul {
-  padding-left: 1.4em;
-  list-style: disc;
-}
-.openPoints li {
-  margin: var(--s1) 0;
-}
-/* 手順: チャットの上にいつもある1行。押すと開き、もう一度押すとたたむ */
+/* 手順: チャットの前に置き、一緒にスクロールする。見出しの1行だけは上に残る（押すと、たたむ・手順に戻る） */
 .guide {
-  display: flex;
-  flex-direction: column;
-  flex: 0 1 auto;
-  min-height: 52px;
-  max-height: 64%;
-  margin: var(--s2) 0;
-  border-radius: var(--r);
-  background: var(--white);
-  overflow: hidden;
+  display: contents;
 }
 .guide[hidden] {
   display: none;
 }
+.chatlog:has(.guideBar) {
+  padding-top: 0;
+}
 .guideBar {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--s3);
-  flex: none;
   width: 100%;
   min-height: 50px;
   padding: 0 var(--s4);
+  border-radius: var(--r) var(--r) 0 0;
+  background: var(--white);
   color: var(--primary);
   font-size: 15px;
   text-align: left;
@@ -816,15 +782,8 @@ button.flowstep:hover b {
   flex: none;
   font-weight: 700;
 }
-.guideNow {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: #000;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .guideBar > svg {
+  margin-left: auto;
   transition: transform 0.25s;
 }
 .guide.open .guideBar > svg {
@@ -843,8 +802,9 @@ button.flowstep:hover b {
 .guideFold {
   display: grid;
   grid-template-rows: 0fr;
-  flex: 0 1 auto;
-  min-height: 0;
+  margin-bottom: var(--s4);
+  border-radius: 0 0 var(--r) var(--r);
+  background: var(--white);
   transition: grid-template-rows 0.25s ease-out;
 }
 .guide.open .guideFold {
@@ -853,13 +813,7 @@ button.flowstep:hover b {
 .guideBody {
   min-height: 0;
   padding: 0 var(--s4);
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--gray-400) transparent;
-}
-.toSteps {
-  margin-top: var(--s3);
+  overflow: hidden;
 }
 .inUse {
   display: grid;
@@ -916,11 +870,11 @@ button.flowstep:hover b {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  min-height: 56px;
-  padding: var(--s2) 0;
+  min-height: 48px;
+  padding: var(--s1) 0;
   list-style: none;
   cursor: pointer;
-  font-size: 17px;
+  font-size: 16px;
 }
 .guideStep summary::-webkit-details-marker {
   display: none;
@@ -944,14 +898,14 @@ button.flowstep:hover b {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   flex: none;
   border-radius: 50%;
   background: var(--primary);
   color: var(--white);
   font-family: Manrope, sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 .guideStep.ok .stepCircle {
