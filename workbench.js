@@ -8,7 +8,7 @@ const WORK_TEXT = {
   kit: () => 'システムを作成しています',
   rework: () => '直しています',
   deploy: () => {
-    const parts = plan()?.target === 'pages' ? 'スプレッドシート・GAS・画面' : 'スプレッドシートとGAS';
+    const parts = plan()?.target === 'pages' ? '画面・スプレッドシート・GAS' : 'スプレッドシートとGAS';
     return p.system?.v ? parts + 'を更新しています' : parts + 'を作成しています';
   },
 };
@@ -36,8 +36,8 @@ function madeLinks() {
   const link = (action, label, icon) => `<button type="button" class="madeLink" data-action="${action}">${ic(icon, 18)}<span>${label}</span></button>`;
   const out = [];
   if (real()) {
-    if (p.system?.sheetUrl) out.push(link('show:sheet', 'スプレッドシート', 'table-2'));
     if (p.system?.webUrl) out.push(link('show:app', '画面', 'app-window'));
+    if (p.system?.sheetUrl) out.push(link('show:sheet', 'スプレッドシート', 'table-2'));
   } else out.push(link('show:app', '画面のイメージ', 'app-window'));
   (plan()?.files || []).forEach((f, i) => out.push(link('openCode:' + i, esc(f.name), 'code-xml')));
   return `<div class="madeLinks">${out.join('')}</div>`;

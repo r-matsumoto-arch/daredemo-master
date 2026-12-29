@@ -300,17 +300,18 @@ function codeView() {
 // ---------------------------------------------------------------- 組み立て
 
 const defaultView = () => (homeView() ? 'flow' : !p.builds.length ? 'doc' : real() && !screenOf(plan()) ? 'sheet' : 'app');
+// The order is the same wherever documents and results are listed: the screen, the spreadsheet, the code, システム説明, 要件定義書.
 function rightTabs() {
   const list = [];
   if (p.builds.length) {
-    if (real()) list.push(['sheet', 'スプレッド<wbr>シート', 'table-2']);
     if (!real()) list.push(['app', '画面の<wbr>イメージ', 'app-window']);
     else if (screenOf(plan())) list.push(['app', '画面', 'app-window']);
+    if (real()) list.push(['sheet', 'スプレッド<wbr>シート', 'table-2']);
     if (plan()) list.push(['code', 'コード', 'code-xml']);
   }
-  list.push(['doc', '要件定義書', 'file-text']);
+  list.push(['deck', 'システム<wbr>説明', 'presentation']);
   if (hasDeck('asis')) list.push(['asis', '現在の<wbr>業務フロー', 'workflow']);
-  return [...list, ['deck', 'システム<wbr>説明', 'presentation']];
+  return [...list, ['doc', '要件定義書', 'file-text']];
 }
 // Which version is on screen, in words (no version number): the latest, one before, two before …
 const versionText = (b, back) => (back ? back + 'つ前' : '最新') + '　' + cut(String(b?.changes || '').replace(/\s+/g, ' ').trim(), 40);

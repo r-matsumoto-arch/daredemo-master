@@ -1198,7 +1198,7 @@
       return x && x.id && x.project === PID && !ids[x.id] && (x.bubbles || []).some(function (b) { return b.r === 'user'; });
     });
     var link = function (u, t) { u = safeUrl(u); return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + t + '</a>' : ''; };
-    var docLinks = function (it) { return link(it.docUrl, '要件定義書') + link(it.flowUrl, '現在の業務フロー') + link(it.slidesUrl, 'システム説明'); };
+    var docLinks = function (it) { return link(it.slidesUrl, 'システム説明') + link(it.flowUrl, '現在の業務フロー') + link(it.docUrl, '要件定義書'); };
     var modeName = { face: '対面', meet: 'Meet会議', demo: 'サンプル音声' };
     var row = function (it) {
       return '<li><small>' + esc(it.started) + '　発言' + esc(it.count) + '件　' + esc(modeName[it.mode] || '') + '　' + esc(it.state || '') + '</small><b>' + esc(it.title || 'タイトル未定') + '</b><div>' +
@@ -1427,8 +1427,8 @@
     var spec = S.final && S.final.spec;
     var title = st.title || (spec && (LH.clean(spec.project_name) || spec.project_title)) || '要件定義';
     if (!S.ready) setState('資料ができあがりました');
-    notifyDone('資料ができあがりました。「' + title + '」の要件定義書とシステム説明を、画面の資料のタブから開けます。');
-    sysMsg('「' + title + '」の要件定義書とシステム説明ができました');
+    notifyDone('資料ができあがりました。「' + title + '」のシステム説明と要件定義書を、画面の資料のタブから開けます。');
+    sysMsg('「' + title + '」のシステム説明と要件定義書ができました');
     $('#toProto').hidden = false; store(key('lh_new'), null);
     if (!S.ready) showPane('docs');
     HOST.done(PID);
