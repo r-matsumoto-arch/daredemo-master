@@ -138,6 +138,13 @@
     b.el.innerHTML = Preview.esc(b.text.replace(/^\s+/, ''));
     scrollDown();
   }
+  // 音声認識は、息や笑いなどの音を [breath] のような印にして送ってくる。言葉ではないので、画面にも記録にも残さない。
+  // 印は2回に分かれて届くことがあるので、届いたままの文（raw）を持っておき、閉じていない [ から後ろは出さずに待つ
+  function spoken(raw) {
+    var t = String(raw || '').replace(/\s*[\[［]\s*[A-Za-z][A-Za-z _-]{0,30}[\]］]\s*/g, '\u0001').replace(/\s*[\[［][A-Za-z _-]{0,31}$/, '');
+    if (t.indexOf('\u0001') < 0) return t;
+    return t.replace(/([A-Za-z0-9])\u0001+(?=[A-Za-z0-9])/g, '$1 ').replace(/\u0001/g, '').replace(/^[\s、。,]+/, '');
+  }
   // 相づち（「はい」「なるほど」など）の判定
   var BC = /^(はい|はーい|ええ|ええと|うん|うーん|なるほど|なるほどです|そうですね|そうなんですね|そうなんだ|あー|ああ|へえ|へー|ふむ|ふむふむ|確かに|おお|ほう|ok|オッケー)+$/i;
   function bcNorm(t) { return String(t || '').replace(/[\s、。,.!?！？…ー〜「」]/g, '').replace(/ー/g, ''); }
@@ -168,7 +175,7 @@
   // 発話の終わりに付いた相づち（「…ください。はい」）や、先頭の句読点を取り除く
   function tidyAi(b) {
     var t = b.text.replace(/^[\s。、]+/, '').replace(/([。！？!?])\s*((はい|うん|ええ|なるほど|あー)[、。！!…]*)+\s*$/, '$1');
-    if (t !== b.text && bcNorm(t).length > 4) { b.text = t; paint(b); }
+    if (t !== b.text && bcNorm(t).length > 4) { b.text = b.raw = t; paint(b); }
   }
   // 発話が止まったら判定: 相づちだけなら隠したまま（記録にも残さない）、そうでなければ表示して音を戻す
   setInterval(function () {
@@ -202,7 +209,13 @@
       // あなたが話している最中にAIが話し始めたら、まず音を止めて様子を見る（相づちなら聞こえないまま消す）
       if (role === 'ai' && userTalking()) { b.gate = true; S.vol.gate = 0; applyVol(); }
     }
-    b.text += delta; b.end = Math.max(b.end, e || s); b.touched = Date.now();
+    var had = b.text.length;
+    b.raw = (b.raw || '') + delta; b.text = spoken(b.raw);
+    b.end = Math.max(b.end, e || s); b.touched = Date.now();
+    if (role === 'user') {
+      b.row.hidden = !b.text.trim(); // 息の音だけなら、吹き出しを出さない
+      if (b.text.length <= had) return; // 言葉が増えていない: 話し始めたことにもしない
+    }
     if (b.gate && (b.text.replace(/[\s、。,.!?！？…ー〜]/g, '').length > 8 || !isBackchannel(b.text))) {
       // 相づちではない本当の発話なら、すぐ音を戻す
       if (!isBackchannel(b.text) && !couldBeBackchannel(b.text)) { b.gate = false; S.vol.gate = 1; applyVol(); }
@@ -210,7 +223,7 @@
     if (b.pending && !isBackchannel(b.text) && !couldBeBackchannel(b.text)) reveal(b);
     b.el.classList.add('typing');
     paint(b);
-    if (role === 'user') { S.lastUserAt = Date.now(); S.newUserChars += delta.length; }
+    if (role === 'user') { S.lastUserAt = Date.now(); S.newUserChars += b.text.length - had; }
     else { S.lastAiDeltaAt = Date.now(); if (S.demo && S.demo.waitFrom && !S.demo.cur.textLatency) S.demo.cur.textLatency = Date.now() - S.demo.waitFrom; }
     $('#orb').className = 'orb ' + (role === 'ai' ? 'ai' : '');
     persist();
@@ -296,7 +309,9 @@
     S.convId = d.id || S.convId || newConvId(); S.convStarted = d.startedAt || Date.now();
     if (d.url) S.convUrl = d.url;
     (d.bubbles || []).forEach(function (x) {
-      var b = newBubble(x.r, 0, x.y, x.w); b.text = x.t;
+      var said = x.y ? x.t : spoken(x.t); // 以前の記録に残っている印も出さない
+      if (!String(said || '').trim()) return;
+      var b = newBubble(x.r, 0, x.y, x.w); b.text = said;
       if (x.at) { b.at = new Date(x.at); b.timeEl.textContent = hhmm(b.at); }
       b.tidied = true; paint(b); b.el.classList.remove('typing'); reveal(b);
     });
@@ -1392,5 +1407,5 @@
   async function begin() { if (await openContext()) { restore(); watchOtherJobs(); } }
   begin();
   // スタジオから使う: pane（表示の切り替え）・leave（枠を外す前）。ほかは動作確認用
-  window.__lh = { pane: setPane, leave: leave, S: S, event: onEvent, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, pause: pauseSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest };
+  window.__lh = { pane: setPane, leave: leave, S: S, event: onEvent, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, pause: pauseSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest, spoken: spoken };
 })();
