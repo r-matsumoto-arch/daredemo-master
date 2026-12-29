@@ -149,6 +149,7 @@ async function say(text) {
   if (!readyForAI()) return readySettings();
   delete p.pendingRequest;
   buildIndex = -1;
+  foldSteps(false);
   msg('user', text, 'チャット', MAIN_STEPS);
   setChat('');
   // Versions that kept no code cannot be asked about: they go straight to the next version.
@@ -266,7 +267,18 @@ async function studioActions(a, i, key) {
       codeName = codeFiles()[i]?.name || '';
       return showTab('code');
     case 'toSteps':
-      return toSteps();
+      return foldSteps(true);
+    case 'foldSteps':
+      return foldSteps();
+    case 'askStep': {
+      // The question starts with the step it is about; what was being typed is not replaced.
+      const { title } = plan().steps[i],
+        start = `手順${i + 1}「${title}」で、`;
+      if (!inputCache.trim() || /^手順\d+「[^」]*」で、$/.test(inputCache.trim())) setChat(start);
+      const box = $('#chat');
+      box.focus();
+      return box.setSelectionRange(box.value.length, box.value.length);
+    }
     case 'reloadApp':
       return reloadApp();
     case 'allowApp':
@@ -392,6 +404,8 @@ const studioCommands = [
   'show',
   'openCode',
   'toSteps',
+  'foldSteps',
+  'askStep',
   'reloadApp',
   'allowApp',
   'takeEdits',
@@ -443,7 +457,7 @@ document.addEventListener('change', async (e) => {
     p.done[+f.dataset.done] = f.checked;
     stepOpen = f.checked ? null : +f.dataset.done;
     drawChat('stay');
-    if (f.checked) toSteps();
+    if (f.checked) foldSteps(true);
     delaySave();
   }
 });

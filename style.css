@@ -495,7 +495,7 @@ button.flowstep:hover b {
   margin: var(--s5) 0 var(--s2);
 }
 .section p,
-.guide p {
+.guideBody p {
   margin: var(--s1) 0;
 }
 .section .row {
@@ -772,68 +772,94 @@ button.flowstep:hover b {
 .openPoints li {
   margin: var(--s1) 0;
 }
-/* いまの手順が画面の外にあるときの、細い案内 */
-.stepLine {
+/* 手順: チャットの上にいつもある1行。押すと開き、もう一度押すとたたむ */
+.guide {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 52px;
+  max-height: 64%;
+  margin: var(--s2) 0;
+  border-radius: var(--r);
+  background: var(--white);
+  overflow: hidden;
+}
+.guide[hidden] {
+  display: none;
+}
+.guideBar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--s3);
   flex: none;
   width: 100%;
-  min-height: var(--h);
-  margin-top: var(--s2);
+  min-height: 50px;
   padding: 0 var(--s4);
-  border: 1px solid var(--primary);
-  border-radius: var(--r);
-  background: var(--white);
   color: var(--primary);
   font-size: 15px;
   text-align: left;
 }
-.stepLine[hidden] {
-  display: none;
+.guideBar:hover {
+  background: var(--blue-50);
 }
-.stepLine b {
+.guideBar:focus-visible {
+  outline-offset: -3px;
+}
+.guideBar b {
   flex: none;
 }
-.stepLine span {
+.guideCount {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
+  font-weight: 700;
+}
+.guideNow {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  color: #000;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stepLine:hover {
-  background: var(--blue-50);
+.guideBar > svg {
+  transition: transform 0.25s;
 }
-/* 手順 */
-.guide {
-  margin: var(--s5) 0;
+.guide.open .guideBar > svg {
+  transform: rotate(180deg);
 }
-.guideHead {
+.guideBar progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 0;
+}
+.guideBar progress::-webkit-progress-bar,
+.guideBar progress::-webkit-progress-value {
+  border-radius: 0;
+}
+.guideFold {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--s2);
+  grid-template-rows: 0fr;
+  flex: 0 1 auto;
+  min-height: 0;
+  transition: grid-template-rows 0.25s ease-out;
 }
-.guideHead h2 {
-  font-size: 20px;
+.guide.open .guideFold {
+  grid-template-rows: 1fr;
 }
-.guideHead > b {
-  font-family: Manrope, sans-serif;
-  font-size: 18px;
-  color: var(--primary);
+.guideBody {
+  min-height: 0;
+  padding: 0 var(--s4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gray-400) transparent;
 }
-.guideHead progress {
-  grid-column: 1 / -1;
-}
-.stepList {
-  display: grid;
-  gap: var(--s2);
-  margin-top: var(--s4);
-}
-.guideStep.next {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
+.toSteps {
+  margin-top: var(--s3);
 }
 .inUse {
   display: grid;
@@ -851,6 +877,10 @@ button.flowstep:hover b {
   gap: 0;
   margin: var(--s4) 0;
   border-top: 1px solid var(--line);
+}
+.canAsk:first-child {
+  margin-top: 0;
+  border-top: 0;
 }
 .canAsk li {
   display: flex;
@@ -879,8 +909,8 @@ button.flowstep:hover b {
   align-items: center;
   gap: var(--s1);
 }
-.guideStep {
-  padding: 0 var(--s4);
+.guideStep + .guideStep {
+  border-top: 1px solid var(--line);
 }
 .guideStep summary {
   display: flex;
@@ -930,10 +960,35 @@ button.flowstep:hover b {
 .stepBody {
   padding: 0 0 var(--s4) 48px;
 }
-.stepBody small {
-  display: block;
-  margin-top: var(--s3);
+/* 1行に1つの操作 */
+.acts {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s2) 0;
+  counter-reset: act;
+}
+.acts li {
+  display: flex;
+  gap: var(--s3);
+  line-height: 1.7;
+}
+.acts li::before {
+  flex: none;
+  color: var(--primary);
   font-weight: 700;
+}
+ol.acts li::before {
+  counter-increment: act;
+  content: counter(act) '.';
+}
+ul.acts li::before {
+  content: '・';
+}
+.stepBody .why {
+  margin-bottom: var(--s3);
+}
+.stepCheck {
+  margin: var(--s4) 0 var(--s2);
 }
 .stepBody p {
   margin: var(--s1) 0;
@@ -1100,6 +1155,12 @@ button.flowstep:hover b {
   border-bottom: 1px solid var(--line);
   background: var(--blue-50);
   font-weight: 600;
+}
+.askAllow small {
+  flex: 1 1 100%;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: center;
 }
 .askAllow[hidden] {
   display: none;
@@ -2063,6 +2124,10 @@ dialog.congrat .modalbody {
   .scripted {
     animation: none !important;
   }
+  .guideFold,
+  .guideBar > svg {
+    transition: none;
+  }
 }
 
 /* ---------- 画面幅 ---------- */
@@ -2214,6 +2279,9 @@ dialog.congrat .modalbody {
   }
   .stepBody {
     padding-left: 0;
+  }
+  .guideBar .wide {
+    display: none;
   }
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -207,7 +207,7 @@ function placeLive(r) {
     box.dataset.kind = shown;
     box.dataset.key = k.key();
     // No way out of its frame for generated code: the page around it cannot be sent elsewhere.
-    box.innerHTML = `<div class="switching" role="status" hidden><p>新しい版に切り替えています<wbr>（1分ほど）</p><span class="progress"></span></div><p class="askAllow" hidden><span>はじめに、<wbr>Googleの許可が必要です。</span>${button('allowApp', '許可する', '', 'primary')}</p><iframe title="${esc(k.title)}" referrerpolicy="no-referrer" allow="clipboard-write" ${shown === 'app' ? 'sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"' : ''}></iframe>`;
+    box.innerHTML = `<div class="switching" role="status" hidden><p>新しい版に切り替えています<wbr>（1分ほど）</p><span class="progress"></span></div><p class="askAllow" hidden><span>はじめに、<wbr>Googleの許可が必要です。</span>${button('allowApp', '許可する', '', 'primary')}<small>開いたタブで「Review Permissions」→「次へ」→<wbr>四角にチェックを入れて「次へ」</small></p><iframe title="${esc(k.title)}" referrerpolicy="no-referrer" allow="clipboard-write" ${shown === 'app' ? 'sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"' : ''}></iframe>`;
     $('.livePanes', r).append(box);
     $('iframe', box).src = k.url();
     if (shown === 'app') {

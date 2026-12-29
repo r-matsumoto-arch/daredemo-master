@@ -8,22 +8,23 @@ const esc = (s) =>
   );
 const ic = (name, px = 18) =>
   `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+// A full stop ends a sentence, but not inside brackets.
+function sentences(line) {
+  const out = [''];
+  let depth = 0;
+  const chars = Array.from(line);
+  chars.forEach((c, i) => {
+    out[out.length - 1] += c;
+    if ('「『（('.includes(c)) depth++;
+    else if ('」』）)'.includes(c)) depth = Math.max(0, depth - 1);
+    else if ('。！？'.includes(c) && !depth && i < chars.length - 1 && !'。！？'.includes(chars[i + 1])) out.push('');
+  });
+  return out.map((x) => x.trim()).filter(Boolean);
+}
 // Text written by the AI: one sentence per line. Points that start with ①, 1. or ・ become a list, with
 // the words before "：" in bold. Everything is escaped here.
 function proseHTML(text) {
   const POINT = /^([①-⑳]|\d{1,2}[.．)）](?!\d)|[・•]|[-*](?=\s))\s*/;
-  const sentences = (line) => {
-    const out = [''];
-    let depth = 0;
-    const chars = Array.from(line);
-    chars.forEach((c, i) => {
-      out[out.length - 1] += c;
-      if ('「『（('.includes(c)) depth++;
-      else if ('」』）)'.includes(c)) depth = Math.max(0, depth - 1);
-      else if ('。！？'.includes(c) && !depth && i < chars.length - 1 && !'。！？'.includes(chars[i + 1])) out.push('');
-    });
-    return out.map((x) => x.trim()).filter(Boolean);
-  };
   const para = (line) =>
     sentences(line)
       .map((x) => '<p>' + esc(x) + '</p>')

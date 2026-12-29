@@ -113,7 +113,6 @@ function switchPhone(key) {
     b.classList.toggle('chosen', active);
     b.setAttribute('aria-pressed', active);
   });
-  if (key === 'chat') stepLine();
 }
 function render() {
   if (!config.authenticated) return lockedScreen();
@@ -151,7 +150,6 @@ function render() {
   const list = p.messages.filter((m) => m.stage === MAIN_STEPS);
   const last = list.at(-1);
   drawChat(!last || madeByAI(last) ? 'report' : 'end');
-  if (p.builds.length && (!last || madeByAI(last)) && stepNow() > 0) toSteps(false);
 }
 // Every popup: a white box over the dimmed screen, below the header. The header stays visible and usable.
 let popFrom = null;
@@ -373,6 +371,7 @@ function startOver() {
   working = null;
   trouble = null;
   stepOpen = null;
+  stepsShown = false;
   codeName = '';
 }
 // A conversation is running: these would end it, so they ask first.
