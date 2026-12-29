@@ -59,6 +59,22 @@ function talkClose() {
   talk = { id: '', frame: null, pane: 'chat', live: false, making: false };
 }
 const TALK_AI = ['live.create', 'draft', 'delegate', 'gen.start'];
+// Materials added from a conversation (stages 02–04). Resolves once the project is saved with them.
+async function addMaterials(items, each) {
+  const id = p.id;
+  if (dirty) await save();
+  const added = await readMaterials(items, each);
+  if (added.length && id === p.id) {
+    paintMaterials();
+    try {
+      await save(true);
+    } catch (e) {
+      delaySave();
+      throw e;
+    }
+  }
+  return added;
+}
 window.Studio = Object.freeze({
   // The AI reads the saved project: anything typed in stage 01 a moment ago goes first.
   async call(action, payload, opts) {
@@ -112,18 +128,7 @@ window.Studio = Object.freeze({
   files: (id) => (id === p.id ? p.files.map((f) => String(f.name)) : []),
   async attach(id, items, each) {
     if (id !== p.id) throw Error('案件を開き直してください。');
-    if (dirty) await save();
-    const added = await readMaterials(items, each);
-    if (added.length && id === p.id) {
-      paintMaterials();
-      try {
-        await save(true);
-      } catch (e) {
-        delaySave();
-        throw e;
-      }
-    }
-    return added;
+    return addMaterials(items, each);
   },
   async detach(id, i, name) {
     if (id !== p.id || String(p.files[i]?.name) !== name) return false;

@@ -594,6 +594,77 @@ button.flowstep:hover b {
   flex: 1;
   width: 0; /* 例の文の長さで、送信ボタンを画面の外へ押し出さない */
 }
+.editor.hover {
+  outline: 2px solid var(--primary);
+  outline-offset: var(--s2);
+  border-radius: var(--r);
+}
+/* 次の送信に付ける資料 */
+.along {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  max-height: 148px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.along[hidden] {
+  display: none;
+}
+.along li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--h);
+  padding-left: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--white);
+  font-size: 14px;
+}
+.along li > small {
+  padding-right: var(--s3);
+  font-size: 13px;
+}
+.along li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.along svg {
+  flex: none;
+}
+.along img {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+}
+.msg.file .bubble {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+.msg.file .bubble > svg {
+  flex: none;
+  margin-top: 5px;
+}
+.msg.file .bubble > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.msg.file .bubble:has(img) {
+  flex-direction: column;
+}
+.msg.file .bubble img {
+  max-width: 100%;
+  max-height: 180px;
+}
 .btn.iconbtn.primary {
   padding: 0;
 }

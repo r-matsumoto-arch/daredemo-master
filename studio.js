@@ -148,23 +148,43 @@ async function putInPlace(fresh = false) {
   refresh(first ? 'report' : '');
   watchPages();
 }
+// What was written goes out together with the materials put beside it. An address of Google Drive alone is a material.
+async function sendChat(value) {
+  if (!value && !along.length) throw Error('内容を入力してください。');
+  if (along.some((x) => x.wait)) throw Error('資料を読み込んでいます。');
+  if (/^https:\/\/(?:docs|drive)\.google\.com\/\S+$/.test(value)) {
+    setChat('');
+    return attachAlong([value]);
+  }
+  return attempt(() => say(value || '添付した資料を見てください。'));
+}
 async function say(text) {
   if (!readyForAI()) return readySettings();
   delete p.pendingRequest;
   buildIndex = -1;
+  const sent = along,
+    files = sent.map((x) => x.name);
+  for (const file of files) {
+    msg('user', `資料「${file}」を添付しました。`, 'チャット', MAIN_STEPS);
+    p.messages.at(-1).file = file;
+  }
   msg('user', text, 'チャット', MAIN_STEPS);
   setChat('');
+  along = [];
+  drawAlong();
   // Versions that kept no code cannot be asked about: they go straight to the next version.
-  if (!plan()) return revise(text);
+  if (!plan()) return revise(files.length ? `${text}\n（添付した資料：${files.join('、')}）` : text);
   const project = p;
   let out;
   try {
-    out = await work('chat', (tell, stop) => job('chat', { message: text, focus: lookingAt() }, tell, stop));
+    out = await work('chat', (tell, stop) => job('chat', { message: text, ...(files.length ? { files } : {}), focus: lookingAt() }, tell, stop));
   } catch (e) {
     if (p === project && !e.left) {
       keepJob(project, null);
-      p.messages.pop();
+      p.messages.splice(-1 - files.length);
       if (!inputCache.trim()) setChat(text);
+      along = [...sent, ...along];
+      drawAlong();
       e.trouble = { action: '', label: '' };
     }
     throw e;

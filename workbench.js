@@ -160,10 +160,82 @@ function chatHTML() {
   const list = p.messages.filter((m) => m.stage === MAIN_STEPS);
   const last = list.findLastIndex(madeByAI);
   const bubble = (m) =>
-    m.role === 'user'
+    m.file
+      ? `<div class="msg user file"><div class="bubble">${pictures[m.file] ? `<img alt="" src="${pictures[m.file]}">` : ic('file-text', 18)}<span>${esc(m.file)}</span></div></div>`
+      : m.role === 'user'
       ? `<div class="msg user"><div class="bubble">${esc(plainText(m.text))}</div></div>`
       : `<div class="msg">${aiName()}<div class="bubble">${proseHTML(plainText(m.text))}</div></div>`;
   return (last < 0 && p.builds.length ? reportHTML(null) : '') + list.map((m, i) => (i === last && p.builds.length ? reportHTML(m) : bubble(m))).join('') + chatEnd();
+}
+// Materials that go out with the next message, above the box until then: {name, wait, picture}. Each is read as soon as
+// it is put here and joins the project's list, so every later change reads it too.
+let along = [];
+// Pictures that were attached, by name. They are shown while the project is open; what is kept is the name.
+let pictures = {};
+const chatHere = () => !page && !$('#main').hidden && viewedStage() === MAIN_STEPS && !!$('#chat');
+function clearAlong() {
+  Object.values(pictures).forEach((x) => URL.revokeObjectURL(x));
+  along = [];
+  pictures = {};
+}
+function alongHTML() {
+  return along
+    .map(
+      (x, i) =>
+        `<li>${x.picture ? `<img alt="" src="${x.picture}">` : ic('file-text', 18)}<span>${esc(x.name)}</span>${x.wait ? '<small>読み込んでいます</small>' : tool('unsend:' + i, 'x', '添付をやめる')}</li>`,
+    )
+    .join('');
+}
+function drawAlong() {
+  const box = $('#along');
+  if (!box) return;
+  box.innerHTML = alongHTML();
+  box.hidden = !along.length;
+}
+function dropAlong(name) {
+  along = along.filter((x) => x.wait || x.name !== name);
+  drawAlong();
+}
+// items: File objects or Google Drive addresses. One that cannot be read says why; the others stay.
+async function attachAlong(items) {
+  const project = p,
+    list = Array.from(items);
+  if (!list.length) return;
+  const rows = list.map((x) => ({
+    name: typeof x === 'string' ? 'Google ドライブの資料' : x.name,
+    wait: true,
+    picture: /^image\//.test(x.type || '') ? URL.createObjectURL(x) : '',
+  }));
+  const bad = [];
+  along.push(...rows);
+  drawAlong();
+  $('#chat')?.focus();
+  try {
+    await addMaterials(list, (i, r) => {
+      const row = rows[i];
+      if (r.error) {
+        bad.push('「' + row.name + '」を添付できませんでした。' + r.error);
+        along = along.filter((x) => x !== row);
+      } else {
+        row.wait = false;
+        row.name = r.file.name;
+        if (row.picture) pictures[row.name] = row.picture;
+      }
+      if (p === project) drawAlong();
+    });
+  } catch (e) {
+    bad.push('添付した資料を保存できませんでした。' + e.message);
+  }
+  if (bad.length && p === project) notify(bad.join('\n'), true);
+}
+async function unsend(i) {
+  const x = along[i];
+  if (!x || x.wait) return;
+  dropAlong(x.name);
+  const at = p.files.findLastIndex((f) => f.name === x.name);
+  if (at < 0) return;
+  p.files.splice(at, 1);
+  await save(true);
 }
 // Draws the chat again and keeps the place. to: 'end' (something was said), 'report' (a new version is there).
 function drawChat(to = '') {

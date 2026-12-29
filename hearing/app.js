@@ -494,7 +494,7 @@
   //   AIには何も見えないままになる（画面全体・ウィンドウで起きやすい。いつもどこかが動いているタブでは起きにくい）
   // ・そこで、受け取った最後の1コマを、止めるまで送り続ける（この画面が裏に回っていても動く）
   // ・最初の3秒は小さめにして早く見せ、そのあとは小さな文字も読めるように大きくする（1920×1200・4K でもAIは読めた）
-  var SHOW_FIRST = 1280, SHOW_SIDE = 1920, SHOW_EVERY = 500, SHOW_KEY = 8;
+  var SHOW_FIRST = 1280, SHOW_SIDE = 1920, SHOW_EVERY = 500, SHOW_KEY = 8, SHOW_LAND = 800;
   function showSize(w, h, side) {
     var k = Math.min(1, side / Math.max(w, h));
     return { w: Math.max(16, Math.floor(w * k / 16) * 16), h: Math.max(16, Math.floor(h * k / 2) * 2) };
@@ -529,6 +529,12 @@
       draw();
       writer.write(new VideoFrame(cv, { timestamp: Math.round((performance.now() - t0) * 1000) })).catch(function () { });
     }, SHOW_EVERY);
+    // 真っ暗にしか写らない画面（保護された動画や、取り込みを断る窓）かどうか。暗い配色の画面は、ここまで黒くない
+    it.dark = function () {
+      var c = new OffscreenCanvas(24, 24), x = c.getContext('2d', { alpha: false });
+      x.drawImage(last, 0, 0, 24, 24);
+      return x.getImageData(0, 0, 24, 24).data.every(function (v, i) { return i % 4 === 3 || v < 10; });
+    };
     it.stop = function () { on = false; clearInterval(timer); reader.cancel().catch(function () { }); out.stop(); };
     return it;
   }
@@ -580,24 +586,29 @@
       paintShow(); liveState();
       btn.disabled = false; // つながるのを待つ間も、止められる
       // 1コマ目が実際に出ていってから、AIに「見えます」と伝える（先に伝えると、見えないまま答え始める）
-      for (var i = 0; i < 40 && S.show === track; i++) {
-        var n = before < 0 ? 1 : (await sentFrames()) - before;
-        if (n > 0) { S.showSeen = true; break; }
-        await sleep(250);
+      var sent = false;
+      for (var i = 0; i < 40 && S.show === track && !sent; i++) {
+        sent = before < 0 || (await sentFrames()) > before;
+        await sleep(sent ? SHOW_LAND : 250); // 送り出したコマが、相手に届いて映るまでの分も待つ
       }
+      for (var k = 0; k < 8 && S.show === track && S.steady && sent && S.steady.dark(); k++) await sleep(250);
       if (S.show !== track) return;
-      if (!S.showSeen) {
+      if (!sent || (S.steady && S.steady.dark())) {
         stopShow();
-        toast('画面が映りませんでした。最小化しているウィンドウは映りません。開いてから、もう一度押してください', 9000);
+        toast(sent ? '選んだ画面が真っ暗に写り、AIに見えません。もう一度押して、「画面全体」か別のウィンドウを選んでください'
+          : '画面が映りませんでした。最小化しているウィンドウは映りません。開いてから、もう一度押してください', 9000);
         return;
       }
+      S.showSeen = true;
       S.showKey = setInterval(function () { if (S.show === track) tuneShow(v.sender, true); }, SHOW_KEY * 1000);
       instruct('相手が画面の共有を始めました。これから届く映像は、相手のPCの画面です。見えたことのうち要件に関わることを短く声に出して確かめてから、続きを聞いてください。文字が小さくて読めないときは、当てずっぽうで言わず、その部分を大きくするよう頼んでください。');
       sysMsg(hhmm() + ' 画面の共有を始めました');
       liveState();
     } catch (e) {
       if (v === S.video) dropShow();
-      if (e && e.name !== 'NotAllowedError') toast('画面を共有できませんでした。会話はそのまま続けられます');
+      // 選ぶのをやめただけなら、何も出さない。PCの設定で止められているときは、直し方を伝える
+      if (e && /by system/i.test(e.message || '')) toast('PCの設定で、Chromeの画面の取り込みが止められています。Macは「システム設定」の「プライバシーとセキュリティ」にある画面収録で、Chromeをオンにしてください', 12000);
+      else if (e && e.name !== 'NotAllowedError') toast('画面を共有できませんでした。会話はそのまま続けられます');
     } finally { btn.disabled = false; }
   }
   function stopShow() {

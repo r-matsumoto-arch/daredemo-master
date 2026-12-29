@@ -62,11 +62,7 @@ function startPanel() {
  <div class="card start">
  <textarea id="brief" maxlength="6000" placeholder="例　問い合わせ対応を自動化したい" rows="1" aria-describedby="briefHint">${esc(p.brief)}</textarea>
  <div class="materials"><h2>資料</h2>
- <div id="composer" class="dropbox">
- <button class="dropMain" type="button" data-action="attach"><span class="fi">${ic('upload', 24)}</span><span>ここにファイルをドロップ</span></button>
- <div class="fileMethods">${button('attach', 'ファイルを選ぶ', 'paperclip', 'outline')}<div class="driveRow"><input id="driveUrl" type="url" inputmode="url" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="Google ドライブのURL" aria-label="Google ドライブのURL">${tool('driveAdd', 'arrow-right', '追加', 'outline')}</div></div>
- </div>
- <div id="attachments">${filesUI()}</div></div>
+ ${materialsUI()}</div>
  <div class="introGo"><p class="callout">次は、AIと話すだけ</p>${go('begin', 'AIとのヒアリングへ')}<span class="persist" id="saved">${esc(nowStatus)}</span></div>
  </div></section>`;
 }
@@ -85,9 +81,17 @@ function prereqBody(n, [text, action, label]) {
 function workflow() {
   return `<div class="card map" id="map"><h2 class="band">開発の流れ</h2>${flowList(true, displayedStage())}</div>`;
 }
+// Where materials are put in: stage 01 has it on the screen, the chat of stage 04 in a small window.
+function materialsUI() {
+  return `<div id="composer" class="dropbox">
+ <button class="dropMain" type="button" data-action="attach"><span class="fi">${ic('upload', 24)}</span><span>ここにファイルをドロップ</span></button>
+ <div class="fileMethods">${button('attach', 'ファイルを選ぶ', 'paperclip', 'outline')}<div class="driveRow"><input id="driveUrl" type="url" inputmode="url" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="Google ドライブのURL" aria-label="Google ドライブのURL">${tool('driveAdd', 'arrow-right', '追加', 'outline')}</div></div>
+ </div>
+ <div id="attachments">${filesUI()}</div>`;
+}
 // The box of the chat in stage 4. Enter sends, Shift+Enter starts a new line.
 function compose(hint) {
-  return `<div class="editor"><textarea maxlength="10000" rows="1" id="chat" aria-label="直したいことや質問" placeholder="${esc(hint)}">${esc(inputCache)}</textarea>${tool('send', 'arrow-up', '送信', 'primary send')}</div>`;
+  return `<ul class="along" id="along" ${along.length ? '' : 'hidden'}>${alongHTML()}</ul><div class="editor">${tool('chatFiles', 'paperclip', '資料を添付', 'outline')}<textarea maxlength="10000" rows="1" id="chat" aria-label="直したいことや質問" placeholder="${esc(hint)}">${esc(inputCache)}</textarea>${tool('send', 'arrow-up', '送信', 'primary send')}</div>`;
 }
 function leftStage() {
   const shown = viewedStage(),
@@ -367,6 +371,7 @@ async function openProject(id, wantBuild = false, fetched = null) {
 // Another project is on screen: nothing of the one before is left over.
 function startOver() {
   inputCache = '';
+  clearAlong();
   smallPreview = false;
   working = null;
   trouble = null;
@@ -532,7 +537,7 @@ async function act(command) {
       case 'file':
         return showFile(i);
       case 'unfile':
-        p.files.splice(i, 1);
+        dropAlong(p.files.splice(i, 1)[0]?.name);
         automaticTitle();
         if (modalKind || dialog.open) close();
         break;
@@ -565,8 +570,11 @@ async function act(command) {
         return showTab(key);
       case 'send':
         if (!$('#chat')) return;
-        if (!value) throw Error('内容を入力してください。');
-        return await attempt(() => say(value));
+        return await sendChat(value);
+      case 'chatFiles':
+        return pop('資料を添付', materialsUI(), 'materials');
+      case 'unsend':
+        return await unsend(i);
       case 'showApp':
         pop('画面のイメージ', previewFrame('拡大した画面のイメージ'), 'app', true);
         attachFrame($('iframe', dialog));
@@ -651,6 +659,7 @@ async function addMaterial(fn) {
 }
 function takeFiles(files) {
   close();
+  if (chatHere()) return attachAlong(files);
   return addMaterial(async () => {
     let n = 0;
     for (const f of files) {
@@ -671,6 +680,10 @@ async function takeDrive() {
   if (!/^https:\/\/(?:docs|drive)\.google\.com\//.test(url)) {
     box?.focus();
     throw Error('Google ドライブのURLを入れてください。');
+  }
+  if (chatHere()) {
+    close();
+    return attachAlong([url]);
   }
   const ok = await addMaterial(async () => {
     await readMaterial(url);
@@ -788,20 +801,22 @@ document.addEventListener('keydown', (e) => {
     else if ($('#chat')) act('send');
   }
 });
+// Files can be put on stage 01 and on the chat of stage 04.
+const dropSpot = () => $('#composer') || $('.editor');
 document.addEventListener('dragover', (e) => {
   e.preventDefault();
-  $('#composer')?.classList.add('hover');
+  dropSpot()?.classList.add('hover');
 });
 document.addEventListener('dragleave', (e) => {
-  if (!e.relatedTarget) $('#composer')?.classList.remove('hover');
+  if (!e.relatedTarget) dropSpot()?.classList.remove('hover');
 });
 document.addEventListener('drop', (e) => {
   e.preventDefault();
-  $('#composer')?.classList.remove('hover');
-  if (!dialog.open && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files);
+  dropSpot()?.classList.remove('hover');
+  if ((!dialog.open || modalKind === 'materials') && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files);
 });
 document.addEventListener('paste', (e) => {
-  const files = dialog.open || viewedStage() !== 1 || page ? [] : pastedFiles(e);
+  const files = dialog.open || page || (viewedStage() !== 1 && !chatHere()) ? [] : pastedFiles(e);
   if (!files.length) return;
   e.preventDefault();
   takeFiles(files);
