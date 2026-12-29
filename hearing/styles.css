@@ -285,6 +285,15 @@ main[data-pane='docs'] {
   display: block;
   font-size: 15px;
 }
+/* 狭いときは、この切れ目で改行する */
+.state .nb {
+  display: inline-block;
+}
+@media (min-width: 721px) and (max-width: 1180px) {
+  .state {
+    font-size: 13px;
+  }
+}
 .show.on,
 .show.on:hover {
   border-color: var(--primary);

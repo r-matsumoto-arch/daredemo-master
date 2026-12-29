@@ -96,7 +96,7 @@
   // 話す・入力する欄は、最初の接続を始めるまで出さない（idle）
   function setState(title, sub) {
     $('#composer').classList.remove('idle');
-    $('#stateText').innerHTML = '<b>' + Preview.esc(title) + '</b>' + Preview.esc(sub || '');
+    $('#stateText').innerHTML = '<b>' + Preview.esc(title) + '</b>' + Preview.esc(sub || '').replace(/^(話しかけて|画面をAIに|会議の声を)(.+)$/, '<span class="nb">$1</span><span class="nb">$2</span>');
   }
   function updateUsage() {
     var s = S.usageSec || (S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0);
