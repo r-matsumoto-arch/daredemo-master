@@ -691,12 +691,18 @@ button.flowstep:hover b {
   line-height: 1.6;
   white-space: pre-line;
 }
-.wait > span:empty {
+.wait > span:empty:not(.progress) {
   display: none;
 }
 .wait .progress {
   width: 100%;
   margin: var(--s1) 0;
+}
+.wait .btn {
+  justify-self: start;
+}
+[data-action='stopWork'] svg {
+  fill: currentColor;
 }
 .trouble {
   display: grid;

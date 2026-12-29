@@ -316,6 +316,10 @@ async function save(force = false) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Another project was opened while a job was running: the waiting ends here, the job goes on at the server.
 const goneAway = () => Object.assign(Error('別の案件を開きました。'), { left: true });
+// The person pressed 停止.
+const wasStopped = () => Object.assign(Error('停止しました。'), { stopped: true });
+// Making a system costs minutes and money: a press by mistake can be taken back this long before anything is sent.
+const HOLD_MS = 5000;
 // The job of a project is remembered in this browser (its id only), so that the project can be closed and opened again.
 const keepJob = (project, note) => putLocal('job.' + project.id, note ? JSON.stringify(note) : '');
 function keptJob(project) {
@@ -327,9 +331,26 @@ function keptJob(project) {
 }
 // Jobs run on the server: task.work runs it now while this screen is open, the 1-minute trigger otherwise.
 // tell: called at every look, to show how long it has been.
-async function waitJob(jobId, project, tell = () => {}) {
+// stop: {asked, wake, until}. asked: the person wants it stopped; wake() ends the current pause; until: nothing is sent before.
+async function waitJob(jobId, project, tell = () => {}, stop = {}) {
   const start = Date.now();
   let kick = null;
+  const pause = (ms) => Promise.race([sleep(ms), new Promise((r) => (stop.wake = r)), ...(kick ? [kick] : [])]);
+  // Asked to stop: the server drops the job, even when another project was opened meanwhile. Not reached: it goes on, and says so.
+  const checkStop = async () => {
+    if (!stop.asked) return;
+    try {
+      await call('task.stop', { job: jobId });
+    } catch (e) {
+      if (e.code !== 'NOTFOUND') {
+        stop.asked = false;
+        tell();
+        return notify('停止できませんでした。もう一度お試しください。', true);
+      }
+    }
+    keepJob(project, null);
+    throw wasStopped();
+  };
   const work = () => {
     kick = call('task.work', { job: jobId })
       .catch(() => {})
@@ -337,11 +358,14 @@ async function waitJob(jobId, project, tell = () => {}) {
         kick = null;
       });
   };
+  const hold = (stop.until || 0) - start;
+  if (hold > 0 && !stop.asked) await pause(hold);
+  await checkStop();
   work();
   for (;;) {
     tell();
-    const wait = sleep(Date.now() - start < 30000 ? 3000 : 5000);
-    await (kick ? Promise.race([wait, kick]) : wait);
+    await pause(Date.now() - start < 30000 ? 3000 : 5000);
+    await checkStop();
     if (p !== project) throw goneAway();
     let s;
     try {
@@ -350,7 +374,12 @@ async function waitJob(jobId, project, tell = () => {}) {
       if (e.code === 'NOTFOUND') keepJob(project, null);
       throw e;
     }
+    await checkStop();
     if (p !== project) throw goneAway();
+    if (s.status === 'stopped') {
+      keepJob(project, null);
+      throw wasStopped();
+    }
     if (s.status === 'error') {
       keepJob(project, null);
       throw Error(s.error || 'エラーが発生しました。もう一度お試しください。');
@@ -365,14 +394,16 @@ async function waitJob(jobId, project, tell = () => {}) {
   }
 }
 // kind: kit (a new system), rework (the next version), chat (an answer).
-async function job(kind, extra, tell) {
+async function job(kind, extra, tell, stop = {}) {
   const project = p;
+  if (kind === 'kit') stop.until = Date.now() + HOLD_MS;
   await save(true);
+  if (stop.asked) throw wasStopped();
   if (p !== project) throw goneAway();
   const { job: id } = await call('task.run', { id: p.id, kind, rev: p.rev, extra });
   keepJob(project, { job: id, kind, count: project.builds.length, heard: project.hearing?.updatedAt || 0, at: Date.now() });
-  if (p !== project) throw goneAway();
-  return waitJob(id, project, tell);
+  if (p !== project && !stop.asked) throw goneAway();
+  return waitJob(id, project, tell, stop);
 }
 // v: the version this message reports on.
 function msg(role, text, method = '入力', at = p.step, v = 0) {

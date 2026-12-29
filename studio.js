@@ -7,7 +7,8 @@ function displayedStage() {
   // While the hearing page writes the documents: 03.
   return p.step === 2 && talk.making && talk.id === p.id ? 3 : Math.min(p.step, MAIN_STEPS);
 }
-// working: what the AI or Google is doing for the open project, {kind: 'kit'|'rework'|'chat'|'deploy', at}.
+// working: what the AI or Google is doing for the open project, {kind: 'kit'|'rework'|'chat'|'deploy', at, stop}.
+// stop: asked for with 停止 (see waitJob in core.js). Putting it into place ('deploy') is not stopped halfway.
 // trouble: what did not finish, {text, action, label}. inFlow: the project one of the flows below is running for.
 let working = null,
   trouble = null,
@@ -28,14 +29,21 @@ function refresh(to = '') {
 }
 async function work(kind, fn, at = Date.now()) {
   const project = p;
-  working = { kind, at };
+  const stop = {};
+  working = { kind, at, stop };
   trouble = null;
   refresh(kind === 'deploy' ? '' : 'end');
   try {
     return await fn(() => {
-      const note = p === project && $('#workNote');
-      if (note && note.textContent !== workNote()) note.textContent = workNote();
-    });
+      const note = p === project && working && $('#workNote');
+      if (!note) return;
+      if (note.textContent !== workNote()) note.textContent = workNote();
+      // The server could not be reached to stop it: the button is there again.
+      if ($('[data-action="stopWork"]')?.disabled === !stop.asked) drawChat();
+    }, stop);
+  } catch (e) {
+    if (e.stopped) e.kind = kind;
+    throw e;
   } finally {
     if (p === project) working = null;
   }
@@ -45,16 +53,30 @@ async function attempt(fn) {
   const project = p;
   if (inFlow === project) return notify('いまの作業が終わるまで、お待ちください。', true);
   inFlow = project;
+  let to = '';
   try {
     await fn();
   } catch (e) {
     if (e.left || p !== project) return;
-    trouble = { text: e.message, action: 'retry', label: 'もう一度', ...(e.trouble || {}) };
-    if (away()) notify(e.message, true);
+    to = 'end';
+    if (e.stopped) afterStop(e.kind);
+    else {
+      trouble = { text: e.message, action: 'retry', label: 'もう一度', ...(e.trouble || {}) };
+      if (away()) notify(e.message, true);
+    }
   } finally {
     if (inFlow === project) inFlow = null;
   }
-  if (p === project) refresh(trouble ? 'end' : '');
+  if (p === project) refresh(to);
+}
+// Stopped: everything is as it was before the button was pressed.
+function afterStop(kind) {
+  if (kind === 'rework') {
+    delete p.pendingRequest;
+    msg('ai', '停止しました。システムは前のままです。', 'チャット', MAIN_STEPS);
+    delaySave();
+  }
+  if (kind === 'kit') notify('停止しました。');
 }
 const away = () => page || $('#main').hidden || viewedStage() !== MAIN_STEPS;
 
@@ -62,7 +84,7 @@ async function build() {
   if (!hasHearing()) return openHearing();
   if (!readyForAI()) return readySettings();
   const heard = heardAt();
-  const out = await work('kit', (tell) => job('kit', { target: p.target, bot: { on: true, off: false }[p.bot] }, tell));
+  const out = await work('kit', (tell, stop) => job('kit', { target: p.target, bot: { on: true, off: false }[p.bot] }, tell, stop));
   await install('kit', out, heard);
 }
 // request: what to change, in the words the chat worked out. It rides with the project, so that a reload can still finish it.
@@ -70,8 +92,8 @@ async function revise(request) {
   const made = plan(),
     heard = heardAt();
   p.pendingRequest = request;
-  const out = await work('rework', (tell) =>
-    job('rework', { request, version: p.builds.length - 1, target: made?.target, bot: made?.bot, focus: lookingAt() }, tell),
+  const out = await work('rework', (tell, stop) =>
+    job('rework', { request, version: p.builds.length - 1, target: made?.target, bot: made?.bot, focus: lookingAt() }, tell, stop),
   );
   await install('rework', out, heard);
 }
@@ -134,7 +156,7 @@ async function say(text) {
   const project = p;
   let out;
   try {
-    out = await work('chat', (tell) => job('chat', { message: text, focus: lookingAt() }, tell));
+    out = await work('chat', (tell, stop) => job('chat', { message: text, focus: lookingAt() }, tell, stop));
   } catch (e) {
     if (p === project && !e.left) {
       keepJob(project, null);
@@ -167,7 +189,7 @@ async function goOn(asked = false) {
   if (asked && dirty) await save();
   const old = keptJob(p);
   if (old?.job && old.count === p.builds.length && ['kit', 'rework', 'chat'].includes(old.kind)) {
-    const out = await work(old.kind, (tell) => waitJob(old.job, p, tell), old.at);
+    const out = await work(old.kind, (tell, stop) => waitJob(old.job, p, tell, stop), old.at);
     return old.kind === 'chat' ? answer(out) : install(old.kind, out, old.heard);
   }
   if (old) keepJob(p, null);
@@ -213,6 +235,13 @@ async function studioActions(a, i, key) {
       return attempt(build);
     case 'renew':
       return attempt(() => revise('いまの機能と画面のまま、スプレッドシートとGASが自動で作られ、そのまま業務で使える形に作り直してください。'));
+    case 'stopWork': {
+      const stop = working?.stop;
+      if (!stop || stop.asked) return;
+      stop.asked = true;
+      stop.wake?.();
+      return drawChat();
+    }
     case 'retry':
       return attempt(() => goOn(true));
     case 'remakeAsk':
@@ -355,6 +384,7 @@ const studioCommands = [
   'rebuildAsk',
   'rebuild',
   'renew',
+  'stopWork',
   'retry',
   'remakeAsk',
   'remake',

@@ -21,7 +21,8 @@ function workNote() {
 }
 const aiName = () => `<div class="by">${mark()}ダレデモマスター</div>`;
 function workBubble() {
-  return `<div class="msg working-now">${aiName()}<div class="bubble wait" role="status"><b>${WORK_TEXT[working.kind]()}</b><span id="workNote">${esc(workNote())}</span><span class="progress"></span></div></div>`;
+  const { kind, stop } = working;
+  return `<div class="msg working-now">${aiName()}<div class="bubble wait" role="status"><b>${stop.asked ? '停止しています' : WORK_TEXT[kind]()}</b><span id="workNote">${esc(workNote())}</span><span class="progress"></span>${kind === 'deploy' ? '' : button('stopWork', '停止', 'square', 'outline', stop.asked ? 'disabled' : '')}</div></div>`;
 }
 // What did not finish, with the one button that goes on from there.
 function troubleBubble({ text, action, label }) {
@@ -104,6 +105,7 @@ function workLinks() {
 function chatEnd() {
   if (working) return workBubble();
   if (trouble) return troubleBubble(trouble);
+  if (inFlow === p) return ''; // between two parts of the same work, while it is being saved
   if (p.pendingRequest) return troubleBubble({ text: '修正が終わっていません。', action: 'retry', label: 'もう一度' });
   if (real() && !deployed()) return troubleBubble({ text: 'スプレッドシートとGASは、まだ作成していません。', action: 'retry', label: '作成する' });
   if (!real() && !isGcp()) return troubleBubble({ text: '以前の形のものです。作り直すと、スプレッドシートとGASが自動でできます。', action: 'renew', label: '作り直す' });
