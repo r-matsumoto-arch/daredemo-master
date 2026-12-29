@@ -489,38 +489,45 @@
   // 見せているのは、ボタンを押してから止めるまでの間だけ。録画も保存もしない。資料に残るのは、会話で声に出たことだけ
   function canShow() { return S.mode === 'face' && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia); }
   function instruct(content) { return send({ type: 'session.instructions.append', delegation_id: null, content: content }); }
-  // 見せる映像の作り方（2026年12月29日に実測して決めた）:
-  // ・大きさ: 音声AIとの間の映像（H.264 level 3.1）は、1コマ1280×720相当まで。画面全体や最大化したウィンドウはこれを超え、AIに届かないことがある
-  // ・間隔: 動きのない画面だと、Chrome は最初の数秒に1コマしか送らない。取りこぼすと、AIには何も見えないままになる
-  // そこで、受け取った最後の1コマを、入る大きさに縮めて、止めるまで送り続ける（この画面が裏に回っていても動く）
-  var SHOW_BLOCKS = 3600, SHOW_SIDE = 1280, SHOW_EVERY = 500, SHOW_KEY = 8;
-  function showSize(w, h) {
-    var k = Math.min(1, SHOW_SIDE / Math.max(w, h), Math.sqrt(SHOW_BLOCKS * 256 / (w * h)));
-    var x = Math.max(16, Math.floor(w * k / 16) * 16), y = Math.max(16, Math.floor(h * k / 2) * 2);
-    while ((x / 16) * Math.ceil(y / 16) > SHOW_BLOCKS) y -= 2;
-    return { w: x, h: y };
+  // 見せる映像の作り方（2026年12月29日に、実際の Chrome と音声AIで測って決めた）:
+  // ・動きのない画面だと、Chrome は最初の数秒に0〜1コマしか送らない。取りこぼしても、相手は送り直しを頼んでこないので、
+  //   AIには何も見えないままになる（画面全体・ウィンドウで起きやすい。いつもどこかが動いているタブでは起きにくい）
+  // ・そこで、受け取った最後の1コマを、止めるまで送り続ける（この画面が裏に回っていても動く）
+  // ・最初の3秒は小さめにして早く見せ、そのあとは小さな文字も読めるように大きくする（1920×1200・4K でもAIは読めた）
+  var SHOW_FIRST = 1280, SHOW_SIDE = 1920, SHOW_EVERY = 500, SHOW_KEY = 8;
+  function showSize(w, h, side) {
+    var k = Math.min(1, side / Math.max(w, h));
+    return { w: Math.max(16, Math.floor(w * k / 16) * 16), h: Math.max(16, Math.floor(h * k / 2) * 2) };
   }
   function steady(src) {
     if (!window.MediaStreamTrackProcessor || !window.MediaStreamTrackGenerator || !window.OffscreenCanvas) return null;
     var reader = new MediaStreamTrackProcessor({ track: src, maxBufferSize: 1 }).readable.getReader();
     var out = new MediaStreamTrackGenerator({ kind: 'video' }), writer = out.writable.getWriter();
     var cv = new OffscreenCanvas(16, 16), g = cv.getContext('2d', { alpha: false }), t0 = performance.now(), on = true;
-    var it = { track: out, frames: 0 };
+    var it = { track: out, frames: 0 }, last = new OffscreenCanvas(16, 16), lg = last.getContext('2d', { alpha: false });
+    // 届いたコマは写しを取ってすぐ返し（持ち続けると取り込みが止まる）、送るたびに、そのときの大きさで描く
+    function draw() {
+      var z = showSize(last.width, last.height, performance.now() - t0 < 3000 ? SHOW_FIRST : SHOW_SIDE);
+      if (cv.width !== z.w || cv.height !== z.h) { cv.width = z.w; cv.height = z.h; }
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(last, 0, 0, z.w, z.h);
+    }
     (async function () {
       try {
         while (on) {
           var r = await reader.read();
           if (r.done) return;
-          var z = showSize(r.value.displayWidth, r.value.displayHeight);
-          if (cv.width !== z.w || cv.height !== z.h) { cv.width = z.w; cv.height = z.h; }
-          g.imageSmoothingQuality = 'high';
-          g.drawImage(r.value, 0, 0, z.w, z.h);
+          var w = r.value.displayWidth, h = r.value.displayHeight;
+          if (last.width !== w || last.height !== h) { last.width = w; last.height = h; }
+          lg.drawImage(r.value, 0, 0, w, h);
           r.value.close(); it.frames++;
         }
       } catch (e) { console.warn('show', e); }
     })();
     var timer = setInterval(function () {
-      if (it.frames) writer.write(new VideoFrame(cv, { timestamp: Math.round((performance.now() - t0) * 1000) })).catch(function () { });
+      if (!it.frames) return;
+      draw();
+      writer.write(new VideoFrame(cv, { timestamp: Math.round((performance.now() - t0) * 1000) })).catch(function () { });
     }, SHOW_EVERY);
     it.stop = function () { on = false; clearInterval(timer); reader.cancel().catch(function () { }); out.stop(); };
     return it;
@@ -565,7 +572,7 @@
       S.steady = steady(track);
       var send = S.steady ? S.steady.track : track;
       send.contentHint = 'detail'; // なめらかさより、文字の読みやすさ
-      if (!S.steady) { try { await track.applyConstraints({ width: { max: 1280 }, height: { max: 720 } }); } catch (e) { } }
+      if (!S.steady) { try { await track.applyConstraints({ width: { max: SHOW_SIDE } }); } catch (e) { } }
       await v.sender.replaceTrack(send);
       if (S.show !== track) return;
       if (track.readyState === 'ended') { stopShow(); return; }
