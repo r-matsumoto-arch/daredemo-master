@@ -250,7 +250,13 @@ main[data-pane='docs'] {
 }
 .ctrl {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--s2);
+}
+.btns {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
 }
 .ctrl .btn {
@@ -276,7 +282,7 @@ main[data-pane='docs'] {
   background: var(--blue-600);
 }
 .state {
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
   font-size: 14px;
   line-height: 1.6;
@@ -798,10 +804,10 @@ main[data-pane='docs'] {
   .col {
     max-width: 92%;
   }
-  .ctrl {
-    flex-wrap: wrap;
+  .btns {
+    flex: 1 1 100%;
   }
-  .state {
-    min-width: 96px;
+  .btns .btn {
+    flex: 1 1 auto;
   }
 }

@@ -26,7 +26,7 @@
     pc: null, dc: null, mic: null, ready: false, sessionId: null, closing: false, muted: false,
     bubbles: [], cur: { user: null, ai: null }, seq: 0,
     draft: null, draftBusy: false, lastDraftAt: 0, newUserChars: 0, lastUserAt: 0, draftAt: 0,
-    final: null, gen: { running: false, stage: 'live' }, usageSec: 0, startedAt: 0,
+    final: null, gen: { running: false, stage: 'live' }, usageSec: 0, usageBase: 0, sessionAt: 0, paused: false, pausing: false,
     view: 'doc', sceneSig: { flow: [], slides: [] }, thumbs: { flow: [], slides: [] }, audioCtx: null,
     mode: 'face', meet: null, mix: null, energy: [], demo: null,
     lastAiDeltaAt: 0, lastAiLoudAt: 0
@@ -98,8 +98,12 @@
     $('#composer').classList.remove('idle');
     $('#stateText').innerHTML = '<b>' + Preview.esc(title) + '</b>' + Preview.esc(sub || '').replace(/^(話しかけて|画面をAIに|会議の声を)(.+)$/, '<span class="nb">$1</span><span class="nb">$2</span>');
   }
+  // 話した時間の合計（止めていた時間は入れない）。サーバーから使用量が届くまでは、つないでからの時間で数える
+  function usageTotal() {
+    return S.sessionAt && S.usageSec <= S.usageBase ? S.usageBase + Math.round((Date.now() - S.sessionAt) / 1000) : S.usageSec;
+  }
   function updateUsage() {
-    var s = S.usageSec || (S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0);
+    var s = usageTotal();
     $('#usage').textContent = s ? '会話 ' + Math.floor(s / 60) + '分' + ('0' + (s % 60)).slice(-2) + '秒' : '';
   }
 
@@ -257,7 +261,7 @@
       id: S.convId, project: PID, mode: S.mode, startedAt: S.convStarted || Date.now(), title: convTitle(),
       bubbles: S.bubbles.filter(function (b) { return !b.bc && b.text.trim(); }).map(function (b) { return { r: b.role, t: b.text.trim(), y: b.typed, w: b.who, at: b.at ? b.at.getTime() : 0 }; }),
       draft: slim(S.draft), final: S.final || null,
-      state: S.gen.running ? '資料作成中' : (S.final && S.final.docUrl ? '資料あり' : (S.ready ? '会話中' : '会話終了'))
+      state: S.gen.running ? '資料作成中' : (S.final && S.final.docUrl ? '資料あり' : (S.paused ? '一時停止中' : (S.ready ? '会話中' : '会話終了')))
     };
   }
   // 話している間は10秒ごとにまとめて保存。会話の終了や資料の完成のときはすぐ保存する
@@ -286,6 +290,7 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') queueSave(0); });
   // 会話中は3分ごとに保存して「まだ会話中」であることを残す（放置された会話の自動作成と区別するため）
   setInterval(function () { if (S.ready && S.convId && hasUserTalk()) queueSave(0); }, 180000);
+  function againLabel() { return S.paused ? '会話を再開' : '続きから話す'; }
   // 保存済みの会話を画面に戻す（履歴から開いたとき・前回の続き）
   function loadConversation(d) {
     S.convId = d.id || S.convId || newConvId(); S.convStarted = d.startedAt || Date.now();
@@ -299,7 +304,8 @@
     if (d.final && d.final.spec) { S.final = d.final; S.gen.stage = 'done'; renderAll(d.final.spec, true); }
     else if (d.draft) { S.draft = d.draft; S.draftAt = d.at || Date.now(); renderAll(d.draft, false); }
     setLinks(); renderStage();
-    $('#btnStartLabel').textContent = '続きから話す';
+    S.paused = d.state === '一時停止中';
+    $('#btnStartLabel').textContent = againLabel();
     $('#btnStart').onclick = function () { connect(true); };
     // 会話の続きを始めるボタンと設定だけを、会話の下に置く
     var w = $('#welcome'); if (w) { w.classList.add('again'); w.hidden = false; msgs.appendChild(w); }
@@ -406,6 +412,7 @@
     setStatus('busy', '接続中…');
     setState('接続しています', S.mode === 'meet' ? '…共有の画面でMeetのタブを選び、「タブの音声も共有する」をオンにしてください' : '…マイクの許可を求められたら「許可」を押してください');
     $('#btnStart') && ($('#btnStart').disabled = true);
+    $('#btnResume').hidden = true; if (S.paused) $('#btnEnd').hidden = true;
     try {
       ctx();
       var input;
@@ -443,7 +450,7 @@
       var offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       await waitIce(pc);
-      var r = await api('live.create', { sdp: pc.localDescription.sdp, mode: S.mode, screen: !!S.video, history: resume ? historyForResume() : [] }, { timeout: 45000 });
+      var r = await api('live.create', { sdp: pc.localDescription.sdp, mode: S.mode, screen: !!S.video, paused: S.paused, history: resume ? historyForResume() : [] }, { timeout: 45000 });
       S.sessionId = r.sessionId;
       await pc.setRemoteDescription({ type: 'answer', sdp: r.sdp });
       $('#welcome') && ($('#welcome').hidden = true);
@@ -454,6 +461,7 @@
       setStatus('err', '接続エラー'); setState('接続できませんでした', '：' + msg);
       toast('接続できませんでした：' + msg, 9000);
       if ($('#btnStart')) $('#btnStart').disabled = false;
+      if (S.paused) showPaused();
       if (S.mode === 'demo') S.demo = null;
     }
   }
@@ -507,20 +515,22 @@
   function onEvent(ev) {
     switch (ev.type) {
       case 'session.started':
-        S.ready = true; S.startedAt = S.startedAt || Date.now();
+        S.ready = true; S.usageBase = S.usageSec; S.sessionAt = Date.now();
         setStatus('live', '会話中');
         setState(listenOnly() ? '聞き取り中' : '会話中', S.mode === 'meet' ? '会議の声を聞いています' : (S.mode === 'demo' ? 'サンプル音声で自動検証しています' : '話しかけてください'));
         $('#btnShow').hidden = !(S.video && S.video.currentDirection === 'sendonly');
         $('#btnMute').disabled = S.mode === 'demo'; $('#btnSend').disabled = false; $('#btnEnd').hidden = false;
-        sysMsg(hhmm() + (S.mode === 'meet' ? ' 会議の聞き取りを開始しました' : ' 会話を開始しました' + (S.mode === 'demo' ? '（サンプル音声での検証）' : '')));
+        $('#btnPause').hidden = S.mode === 'demo'; $('#btnPause').disabled = false; $('#btnResume').hidden = true;
+        sysMsg(hhmm() + (S.paused ? ' 再開しました' : S.mode === 'meet' ? ' 会議の聞き取りを開始しました' : ' 会話を開始しました' + (S.mode === 'demo' ? '（サンプル音声での検証）' : '')));
+        S.paused = false;
         if (S.draft) setTimeout(function () { steer(S.draft); }, 1500);
         if (S.mode === 'demo') demoLoop();
         break;
       case 'session.input_transcript.delta': addDelta('user', ev.delta, ev.start_ms, ev.end_ms); break;
       case 'session.output_transcript.delta': addDelta('ai', ev.delta, ev.start_ms, ev.end_ms); break;
       case 'session.delegation.created': onDelegation(ev); break;
-      case 'session.usage.updated': S.usageSec = (ev.usage && ev.usage.seconds) || S.usageSec; updateUsage(); break;
-      case 'session.closed': S.usageSec = (ev.usage && ev.usage.seconds) || S.usageSec; finishSession(); break;
+      case 'session.usage.updated': addUsage(ev); updateUsage(); break;
+      case 'session.closed': addUsage(ev); finishSession(); break;
       case 'error':
         console.warn('Live error', ev.error);
         if (ev.error && !ev.error.client_event_id) toast(AI_NAME + '：' + (ev.error.message || ev.error.code || 'エラー'));
@@ -529,8 +539,10 @@
     }
   }
 
+  function addUsage(ev) { if (ev.usage && ev.usage.seconds) S.usageSec = S.usageBase + ev.usage.seconds; }
   function disconnected(msg) {
     if (!S.pc) return;
+    if (S.pausing) { pausedNow(); return; }
     cleanup();
     setStatus('err', '切断'); setState('接続が切れました', '「再接続」で続きから話せます');
     sysMsg(msg);
@@ -544,6 +556,7 @@
     scrollDown(true);
   }
   function cleanup() {
+    S.usageSec = usageTotal(); S.sessionAt = 0;
     S.ready = false;
     try { S.mic && S.mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
     try { S.dc && S.dc.close(); } catch (e) { }
@@ -554,7 +567,8 @@
     S.pc = null; S.dc = null; S.mic = null; S.an_user = null; S.an_ai = null;
     S.cur = { user: null, ai: null };
     $('#remote').srcObject = null;
-    $('#btnMute').disabled = true; $('#btnSend').disabled = true; $('#btnEnd').hidden = true;
+    $('#btnMute').disabled = true; $('#btnMute').hidden = false; $('#btnSend').disabled = true; $('#btnEnd').hidden = true;
+    $('#btnPause').hidden = true; $('#btnResume').hidden = true;
     $('#orb').className = 'orb idle';
     S.muted = false; $('#btnMute').classList.remove('on'); $('#btnMute').setAttribute('aria-pressed', 'false'); $('#muteLabel').textContent = 'ミュート';
     S.vol = { duck: 1, gate: 1 }; $('#remote').volume = 1; $('#remote').muted = false;
@@ -565,6 +579,7 @@
     S.meet = null;
   }
   function finishSession() {
+    if (S.pausing) { pausedNow(); return; }
     S.closing = false;
     cleanup();
     setStatus('', '終了'); setState('会話を終了しました', S.gen.running ? '資料を作成しています。できあがったら音声でお知らせします' : '');
@@ -581,6 +596,37 @@
     setState('終了しています', '…');
     send({ type: 'session.close' });
     setTimeout(function () { if (S.closing) finishSession(); }, 9000);
+  }
+
+  // ---------------- 一時停止 ----------------
+  // 会話だけを止める。資料は作らず、サーバーも自動で作り始めない。AIとの接続は切るので、止めている間は声が届かず、会話の料金もかからない。
+  // 再開すると、ここまでの会話を渡してつなぎ直す。会議の聞き取りでは、選んだ Meet のタブを持ったまま待つ（音は送らない）
+  function pauseSession() {
+    if (!S.ready || S.closing || S.ending) return;
+    S.pausing = S.closing = true;
+    // 接続を閉じ終わるのを待たず、押したらすぐ静かにする
+    try { S.pc.getSenders().forEach(function (s) { s.replaceTrack(null); }); } catch (e) { }
+    try { S.mic && S.mic.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+    $('#remote').muted = true;
+    dropShow();
+    $('#btnPause').disabled = true; $('#btnMute').disabled = true; $('#btnShow').hidden = true; $('#btnSend').disabled = true;
+    setState('一時停止しています', '');
+    send({ type: 'session.close' });
+    setTimeout(function () { if (S.pausing) pausedNow(); }, 4000);
+  }
+  function pausedNow() {
+    S.pausing = S.closing = false;
+    S.paused = true;
+    cleanup();
+    showPaused();
+    sysMsg(hhmm() + ' 一時停止しました');
+    queueSave(0);
+    if (S.newUserChars >= 12 && !S.draftBusy) runDraft();
+  }
+  function showPaused() {
+    setState('一時停止中', 'AIは聞いていません');
+    $('#btnMute').hidden = true;
+    $('#btnResume').hidden = false; $('#btnEnd').hidden = false;
   }
 
   // 音量メーター（中央の丸）と、AIが話しているかの検出
@@ -742,6 +788,13 @@
   }
   async function finishConversation(source) {
     if (S.ending) return;
+    if (S.paused && !S.pc) {
+      // 止めたまま「終了」: ここまでの会話で資料を作る
+      S.paused = false;
+      sysMsg(hhmm() + ' 会話を終えました。資料の作成を始めます');
+      autoGenerate(); stopMeet(); finishSession();
+      return;
+    }
     if (!S.ready && !S.pc) { autoGenerate(); return; }
     S.ending = true;
     try {
@@ -767,6 +820,7 @@
   //（つながらなければブラウザの読み上げ機能で代わりに読む）
   function notifyDone(text) {
     if (S.ready && !listenOnly()) { say(text); return; }
+    if (S.paused) { toast(text, 9000); return; } // 止めている間は、声を出さない
     announce(text);
   }
   async function announce(text) {
@@ -851,6 +905,8 @@
           : (S.mode === 'meet' ? '会議の声を聞いています' : '話しかけてください'));
   }
   $('#btnMute').onclick = function () { setMuted(!S.muted); };
+  $('#btnPause').onclick = pauseSession;
+  $('#btnResume').onclick = function () { connect(true); };
   $('#btnShow').onclick = function () { if (S.show) stopShow(); else startShow(); };
   // キーボードの M でミュートを切り替え（文字入力中は除く）
   document.addEventListener('keydown', function (e) {
@@ -1058,7 +1114,7 @@
       var st = null;
       for (var tries = 0; !st; tries++) {
         try {
-          st = await api('gen.start', { conv: convPayload(), transcript: transcriptText(300000), draft: slim(S.draft), effort: $('#effort').value, mode: S.mode, memo: memo, liveSeconds: S.usageSec, sessionId: S.sessionId || '', source: source || '' }, { timeout: 300000 });
+          st = await api('gen.start', { conv: convPayload(), transcript: transcriptText(300000), draft: slim(S.draft), effort: $('#effort').value, mode: S.mode, memo: memo, liveSeconds: usageTotal(), sessionId: S.sessionId || '', source: source || '' }, { timeout: 300000 });
         } catch (e1) { if (tries >= 2 || !/OpenAI 5\d\d|OpenAI 429|タイムアウト/.test(e1.message)) throw e1; await sleep(4000); }
       }
       if (st.url) { S.convUrl = st.url; setLinks(); }
@@ -1281,7 +1337,7 @@
     if (open) {
       store(key('lh_open'), null);
       loadConversation(open);
-      sysMsg((open.title ? '「' + open.title + '」の' : '') + '会話を履歴から開きました。「続きから話す」で会話を続けられます');
+      sysMsg((open.title ? '「' + open.title + '」の' : '') + '会話を履歴から開きました。「' + againLabel() + '」で会話を続けられます');
       if (open.saveNow) queueSave(0);
       resumeJob(true);
       return;
@@ -1325,7 +1381,7 @@
     if (S.pc) return;
     var d = r.data; d.url = r.url;
     loadConversation(d);
-    if (!quiet) sysMsg((d.title ? '「' + d.title + '」の' : '') + '会話を開きました。「続きから話す」で会話を続けられます');
+    if (!quiet) sysMsg((d.title ? '「' + d.title + '」の' : '') + '会話を開きました。「' + againLabel() + '」で会話を続けられます');
     resumeJob(!quiet);
   }
 
@@ -1336,5 +1392,5 @@
   async function begin() { if (await openContext()) { restore(); watchOtherJobs(); } }
   begin();
   // スタジオから使う: pane（表示の切り替え）・leave（枠を外す前）。ほかは動作確認用
-  window.__lh = { pane: setPane, leave: leave, S: S, event: onEvent, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest };
+  window.__lh = { pane: setPane, leave: leave, S: S, event: onEvent, renderAll: renderAll, api: api, startGeneration: startGeneration, connect: connect, endSession: endSession, pause: pauseSession, demo: startDemo, finish: finishConversation, announce: announce, isEndRequest: isEndRequest };
 })();
