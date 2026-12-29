@@ -942,7 +942,7 @@
   $('#form').onsubmit = function (e) {
     e.preventDefault();
     var v = $('#txt').value.trim(); if (!v || !S.ready) return;
-    if (DRIVE_URL.test(v)) { $('#txt').value = ''; $('#btnSend').disabled = true; attach([v]); return; }
+    if (DRIVE_URL.test(v) && HOST.attach) { $('#txt').value = ''; $('#btnSend').disabled = true; attach([v]); return; }
     if (S.mode !== 'meet' && isEndRequest(v)) { $('#txt').value = ''; $('#btnSend').disabled = true; finishConversation('voice'); return; }
     var b = newBubble('user', 0, true); b.text = v; paint(b); b.el.classList.remove('typing');
     S.cur.user = null; S.newUserChars += v.length; S.lastUserAt = Date.now() - 3000;
@@ -993,7 +993,7 @@
   }
   async function attach(list) {
     var items = Array.from(list || []);
-    if (!items.length) return;
+    if (!items.length || !HOST.attach) return;
     if (S.adding) { toast('資料を読み込んでいます'); return; }
     S.adding = items.map(function (x) { return typeof x === 'string' ? 'Google ドライブの資料' : x.name; });
     // 会話があれば、その中に置く。まだなら小窓の一覧にだけ出す（始めたときに、AIが読んだ状態で話し出す）
@@ -1030,6 +1030,8 @@
   }
   function dropBubble(b) { b.row.remove(); S.bubbles = S.bubbles.filter(function (x) { return x !== b; }); }
   function paintFiles() {
+    // 更新の前から開いたままのスタジオには、添付の窓口がない: ボタンだけ隠し、会話はそのまま使えるようにする
+    if (!HOST.attach) { $('#btnFiles').hidden = $('#btnAttach').hidden = true; return; }
     var names = HOST.files(PID), row = function (name, end) { return '<li>' + ICON_FILE + '<span>' + Preview.esc(name) + '</span>' + end + '</li>'; };
     var early = !S.convId && !!S.adding; // 会話の前: 読み終わるまで始めない
     if (!S.convId) $('#btnStart').disabled = early;
